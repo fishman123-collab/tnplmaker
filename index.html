@@ -322,6 +322,7 @@
                     我已知悉並同意：無論當日實際有無使用第 2 台設備，皆須以 2 台設備計費。
                   </label>
                 </div>
+                <div id="device2FeeError" class="small text-danger fw-bold mt-2 hidden">⚠️ 請勾選上方確認框後，方可進入下一步。</div>
               </div>
 
               <div id="divVolunteerNeed">
@@ -527,6 +528,7 @@
               </div>
             </div>
 
+            <div id="phase2ErrorBanner" class="alert alert-danger py-2 small fw-bold mt-3 hidden"></div>
             <div class="d-flex justify-content-center gap-3 mt-4">
               <button type="button" class="btn btn-outline-secondary" id="btnBackToPhase1">上一步</button>
               <button type="button" class="btn btn-primary" id="btnToPhase3">下一步 <i class="bi bi-arrow-right"></i></button>
@@ -700,6 +702,31 @@ function getEquipMeta(eqName) {
   return { name: eqName, spec: (formConfig.specs && formConfig.specs[eqName]) || '無特殊規格說明', totalQty: fallback, availQty: fallback, isOpen: true, statusText: '開放' };
 }
 
+function isVolunteerTriggerCode(normStr) {
+  const s = String(normStr || '');
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) {
+    h = ((h << 5) + h) ^ s.charCodeAt(i);
+  }
+  return (h >>> 0).toString(16) === 'db911af1';
+}
+
+function showPhase2Error(msg, focusId) {
+  const banner = document.getElementById('phase2ErrorBanner');
+  if (banner) {
+    banner.textContent = `⚠️ ${msg}`;
+    banner.classList.remove('hidden');
+  }
+  if (focusId) {
+    const el = document.getElementById(focusId);
+    if (el) {
+      if (typeof el.scrollIntoView === 'function') el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (typeof el.focus === 'function') el.focus();
+    }
+  }
+  alert(msg);
+}
+
 function isCrossAfternoon(timeStr) {
   const m = String(timeStr || '').match(/(\d{1,2}):\d{2}\s*[-~～]\s*(\d{1,2}):\d{2}/);
   if (!m) return false;
@@ -762,10 +789,18 @@ window.onload = function() {
       document.getElementById('equipSelect2').value = '';
       document.getElementById('specDisplay2').innerHTML = '';
       document.getElementById('chkDevice2FeeConfirm').checked = false;
+      document.getElementById('device2FeeError')?.classList.add('hidden');
     } else {
       updateEquipSelect2Options();
     }
     revalidateOrKeepSelectedDateTime();
+  });
+
+  document.getElementById('chkDevice2FeeConfirm')?.addEventListener('change', function() {
+    if (this.checked) {
+      document.getElementById('device2FeeError')?.classList.add('hidden');
+      document.getElementById('phase2ErrorBanner')?.classList.add('hidden');
+    }
   });
 
   document.getElementById('btnGoSearch').onclick = function() {
@@ -1011,7 +1046,7 @@ function updateApplyTypeUI() {
 }
 
 function getDateSessionAvailability(dateStr) {
-  if (!dateStr || isVolunteerUser) {
+  if (!dateStr) {
     return { amAvailable: true, pmAvailable: true, amReason: '', pmReason: '' };
   }
   const dayCourses = formConfig.courseSchedule?.filter(c => c.date === dateStr) || [];
@@ -1028,13 +1063,15 @@ function getDateSessionAvailability(dateStr) {
   const evalSlot = (hasCourse, slotData, label) => {
     if (hasCourse) return { available: false, reason: `${label}已有創客課程` };
     if (!slotData) return { available: true, reason: '' };
-    if (isExpCourse) {
-      if (slotData.count > 0) return { available: false, reason: `${label}已有人預約` };
-      return { available: true, reason: '' };
+    if (!isVolunteerUser) {
+      if (isExpCourse) {
+        if (slotData.count > 0) return { available: false, reason: `${label}已有人預約` };
+        return { available: true, reason: '' };
+      }
+      if (slotData.isExperienceCourse) return { available: false, reason: `${label}已有體驗課程預約` };
+      if (currentMode === 'individual' && slotData.isGroupLocked) return { available: false, reason: `${label}已有團體包場` };
+      if (currentMode === 'group' && slotData.isIndividualExist) return { available: false, reason: `${label}已有個人預約` };
     }
-    if (slotData.isExperienceCourse) return { available: false, reason: `${label}已有體驗課程預約` };
-    if (currentMode === 'individual' && slotData.isGroupLocked) return { available: false, reason: `${label}已有團體包場` };
-    if (currentMode === 'group' && slotData.isIndividualExist) return { available: false, reason: `${label}已有個人預約` };
     if (slotData.count >= 5) return { available: false, reason: `${label}已額滿（達 5 組上限）` };
 
     for (const [eq, qty] of Object.entries(reqCounts)) {
@@ -1082,15 +1119,16 @@ function populateStartOptionsForDate(dateStr, startId, endId, hiddenId, alertId,
   const allHours = isVolunteerUser ? [9, 10, 11, 12, 13, 14, 15, 16] : [9, 10, 11, 14, 15, 16];
 
   allHours.forEach(h => {
-    if (!isVolunteerUser && dateStr) {
+    if (dateStr) {
       if (h < 12 && !avail.amAvailable) return;
-      if (h >= 12 && !avail.pmAvailable) return;
+      if (h >= 14 && !avail.pmAvailable) return;
+      if (!isVolunteerUser && h >= 12 && !avail.pmAvailable) return;
     }
     const valStr = (h < 10 ? '0' : '') + h + ':00';
     startSelect.add(new Option(valStr, valStr));
   });
 
-  if (dateStr && !isVolunteerUser) {
+  if (dateStr) {
     if (!avail.amAvailable && !avail.pmAvailable) {
       setInlineTimeAlert(alertId, `⚠️ ${dateStr} 上午與下午皆無法預約（${avail.amReason}；${avail.pmReason}）。`);
     } else if (!avail.amAvailable) {
@@ -1188,7 +1226,7 @@ function updateEndTimeOptions() {
 
   allEndTimes.forEach(h => {
     if (h > startHour) {
-      if (!isVolunteerUser && selectedDate) {
+      if (selectedDate) {
         if (!avail.amAvailable && startHour < 12) return;
         if (!avail.pmAvailable && h > 12) return;
       }
@@ -1597,7 +1635,7 @@ function revalidateOrKeepSelectedDateTime() {
     const isClosed = dObj.getDay() === 1 || formConfig.closedDates?.includes(rDate);
     const avail = getDateSessionAvailability(rDate);
 
-    if (isClosed || (!isVolunteerUser && !avail.amAvailable && !avail.pmAvailable)) {
+    if (isClosed || (!avail.amAvailable && !avail.pmAvailable)) {
       const reasonMsg = isClosed
         ? `${rDate} 為休館日／國定假日`
         : `${rDate} 對目前所選項目已無可用時段（${[avail.amReason, avail.pmReason].filter(Boolean).join('；')}）`;
@@ -1686,6 +1724,7 @@ function updateSpecUI(selectId, displayId) {
 function getMinBookingDate() {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
+  if (isVolunteerUser) return today;
   if (currentMode === 'group') {
     const minDate = new Date(today);
     minDate.setDate(today.getDate() + 15);
@@ -1712,6 +1751,7 @@ function formatDateString(dObj) {
 }
 
 function checkEarlyBookingWarning(dateStr, labelStr) {
+  if (isVolunteerUser) return true;
   const minDate = getMinBookingDate();
   if (dateStr === formatDateString(minDate)) {
     const dl = new Date(minDate);
@@ -1790,9 +1830,9 @@ function renderCalendarGrid() {
     const isTooEarly = dateObj < minBookingDate;
 
     const avail = getDateSessionAvailability(dateStr);
-    const amUnavailable = hasAMCourse || isFullDayCourse || (!isVolunteerUser && !avail.amAvailable);
-    const pmUnavailable = hasPMCourse || isFullDayCourse || (!isVolunteerUser && !avail.pmAvailable);
-    const isDisabled = isClosed || isTooEarly || isFullDayCourse || (!isVolunteerUser && amUnavailable && pmUnavailable);
+    const amUnavailable = hasAMCourse || isFullDayCourse || !avail.amAvailable;
+    const pmUnavailable = hasPMCourse || isFullDayCourse || !avail.pmAvailable;
+    const isDisabled = isClosed || isTooEarly || isFullDayCourse || (amUnavailable && pmUnavailable);
 
     let cellClass = isDisabled ? 'calendar-cell disabled' : 'calendar-cell';
     if (document.getElementById('reserveDate').value === dateStr) cellClass += ' selected';
@@ -1968,7 +2008,7 @@ document.getElementById('btnToPhase2').addEventListener('click', function() {
   document.getElementById('userIdInput').value = normId;
   const email = document.getElementById('emailInput').value;
   const userName = document.getElementById('userNameInput').value;
-  const isVolunteerCheck = (normId === 'MAKERSPACE' && currentMode === 'individual');
+  const isVolunteerCheck = (isVolunteerTriggerCode(normId) && currentMode === 'individual');
 
   const ageEl = document.getElementById('userAge');
   const phoneEl = document.getElementById('userPhoneInput');
@@ -2179,29 +2219,33 @@ function validateBackupSlot(dateStr, timeStr, labelStr) {
 
 /* --- 第二步：檢查申請項目、主時段、第二台設備計費確認、跨上下午額度、動態設備台數 --- */
 document.getElementById('btnToPhase3').addEventListener('click', function() {
+  document.getElementById('phase2ErrorBanner')?.classList.add('hidden');
+  document.getElementById('device2FeeError')?.classList.add('hidden');
+
   const applyType = (currentMode === 'group')
     ? document.querySelector('input[name="groupMode"]:checked')?.value
     : document.querySelector('input[name="applyType"]:checked')?.value;
 
   if (!applyType) {
-    alert('請先選擇申請項目（體驗課程或設備使用）！');
+    showPhase2Error('請先選擇申請項目（體驗課程或設備使用）！');
     return;
   }
 
   const rDate = document.getElementById('reserveDate').value;
   const rTime = document.getElementById('reserveTime').value;
-  if (!rDate || !rTime) { alert('請完成主預約日期與時段選擇（需包含開始與結束時間）'); return; }
+  if (!rDate || !rTime) { showPhase2Error('請完成主預約日期與時段選擇（需包含開始與結束時間）', 'reserveDate'); return; }
 
   if (applyType === '設備使用') {
-    if (!document.getElementById('equipSelect1').value) { alert('請選擇至少第一台設備'); return; }
+    if (!document.getElementById('equipSelect1').value) { showPhase2Error('請選擇至少第一台設備', 'equipSelect1'); return; }
     if (document.getElementById('chkDevice2').checked) {
-      if (!document.getElementById('equipSelect2').value) { alert('您已勾選需要第二台設備，請選擇設備名稱或取消勾選。'); return; }
+      if (!document.getElementById('equipSelect2').value) { showPhase2Error('您已勾選需要第二台設備，請選擇設備名稱或取消勾選。', 'equipSelect2'); return; }
       if (!document.getElementById('chkDevice2FeeConfirm').checked) {
-        alert('請勾選確認「無論當日實際有無使用第 2 台設備，皆須以 2 台設備計費」。');
+        document.getElementById('device2FeeError')?.classList.remove('hidden');
+        showPhase2Error('請勾選確認「無論當日實際有無使用第 2 台設備，皆須以 2 台設備計費」。', 'chkDevice2FeeConfirm');
         return;
       }
     }
-    if (!document.getElementById('projectDescInput').value.trim()) { alert('請填寫作品描述。'); return; }
+    if (!document.getElementById('projectDescInput').value.trim()) { showPhase2Error('請填寫作品描述。', 'projectDescInput'); return; }
   }
 
   if (currentMode === 'individual' && !isVolunteerUser && isCrossAfternoon(rTime) && userRemainingQuota < 2) {
@@ -2250,9 +2294,7 @@ document.getElementById('btnToPhase3').addEventListener('click', function() {
 
   const hasLaserNoise = checkLaserNoiseAlert();
   if (hasLaserNoise && !document.getElementById('chkLaserNoiseConfirm').checked) {
-    alert('您選擇的預約時段已有他人預約「雷射雕刻機」，請先勾選確認「可以接受現場噪音與氣味」後再繼續申請。');
-    const box = document.getElementById('laserNoiseAlert');
-    if (box) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    showPhase2Error('您選擇的預約時段已有他人預約「雷射雕刻機」，請先勾選確認「可以接受現場噪音與氣味」後再繼續申請。', 'laserNoiseAlert');
     return;
   }
 
