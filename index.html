@@ -304,11 +304,6 @@
                 </div>
               </div>
 
-              <div id="laserNoiseAlert" class="alert alert-warning d-flex align-items-center mb-3 hidden">
-                <i class="bi bi-volume-up-fill me-2 fs-4"></i>
-                <div><strong>環境提示：</strong>該時段已有雷雕機使用，會有很大的噪音以及味道，如不介意再申請，並請自備耳塞及口罩。</div>
-              </div>
-
               <label class="form-label fw-bold text-primary">申請設備 1 (必填) <span class="required-star">*</span></label>
               <select class="form-select mb-2" id="equipSelect1" name="equipDetail1"><option value="" disabled selected>請選擇設備 1...</option></select>
               <div class="small text-muted mb-3" id="specDisplay"></div>
@@ -474,6 +469,22 @@
                 </div>
                 <input type="hidden" name="backupTime1" id="backupTime1">
                 <input type="hidden" name="backupTime2" id="backupTime2">
+              </div>
+
+              <div id="laserNoiseAlert" class="p-3 mt-3 rounded hidden" style="background:#fff3cd; border:2px solid #e65100;">
+                <div class="d-flex align-items-start text-danger fw-bold mb-2">
+                  <i class="bi bi-volume-up-fill me-2 fs-5"></i>
+                  <div>
+                    <div>雷射雕刻機噪音與氣味提醒（請務必確認）：</div>
+                    <div id="laserNoiseDetail" class="small text-dark fw-normal mt-1"></div>
+                  </div>
+                </div>
+                <div class="form-check p-2 ps-4 rounded bg-white border border-danger">
+                  <input class="form-check-input" type="checkbox" id="chkLaserNoiseConfirm">
+                  <label class="form-check-label small fw-bold text-danger" for="chkLaserNoiseConfirm">
+                    我已知悉該時段已有他人預約「雷射雕刻機」，現場會有較大噪音與氣味，並願意自行評估且自備耳塞／口罩，確認可以接受再進行申請。
+                  </label>
+                </div>
               </div>
             </div>
             </div> <!-- /#secDateTimeBlock -->
@@ -650,6 +661,7 @@ let statusCurrentDate = new Date();
 statusCurrentDate.setDate(1);
 let currentStep = 1;
 let lastSubmittedResId = '';
+let lastLaserNoiseKey = '';
 
 function escHtml(s) {
   return String(s == null ? '' : s)
@@ -778,6 +790,12 @@ function resetFormState() {
   document.getElementById('secCrossSlotPref').classList.add('hidden');
   document.getElementById('consumableList').classList.add('hidden');
   document.getElementById('consumableSubtotal').classList.add('hidden');
+  document.getElementById('laserNoiseAlert').classList.add('hidden');
+  const lnDetail = document.getElementById('laserNoiseDetail');
+  if (lnDetail) lnDetail.textContent = '';
+  const lnChk = document.getElementById('chkLaserNoiseConfirm');
+  if (lnChk) lnChk.checked = false;
+  lastLaserNoiseKey = '';
   isVolunteerUser = false;
   userRemainingQuota = formConfig.maxActiveSlots || 4;
   updateStep(1);
@@ -983,7 +1001,7 @@ function getDateSessionAvailability(dateStr) {
     for (const [eq, qty] of Object.entries(reqCounts)) {
       const meta = getEquipMeta(eq);
       if (!meta.isOpen) return { available: false, reason: `設備「${eq}」目前狀態為「${meta.statusText}」` };
-      if (eq === '雷射雕刻機' && slotData.count > 0) return { available: false, reason: `${label}已有他人使用，不可借出雷雕機` };
+      if (eq === '雷射雕刻機' && slotData.count > 0) return { available: false, reason: `${label}已有其他讀者使用空間，為避免噪音與氣味影響他人，無法預約雷射雕刻機` };
       const used = (slotData.devices && slotData.devices[eq]) || 0;
       if (used + qty > meta.availQty) {
         return { available: false, reason: `${label}「${eq}」可用台數不足（剩餘 ${Math.max(0, meta.availQty - used)} 台）` };
@@ -1120,6 +1138,7 @@ function updateEndTimeOptions() {
     updateCrossSlotUI();
     updateEquipSelect1Options();
     updateEquipSelect2Options();
+    checkLaserNoiseAlert();
     return;
   }
 
@@ -1145,6 +1164,7 @@ function updateEndTimeOptions() {
   updateCrossSlotUI();
   updateEquipSelect1Options();
   updateEquipSelect2Options();
+  checkLaserNoiseAlert();
 }
 
 function syncReserveTimeValue() {
@@ -1391,14 +1411,69 @@ function updateEquipSelect2Options() {
 }
 
 function checkLaserNoiseAlert() {
-  const dateVal = document.getElementById('reserveDate').value;
-  const rTime = document.getElementById('reserveTime').value;
   const alertDiv = document.getElementById('laserNoiseAlert');
-  if (!dateVal || !rTime) { alertDiv.classList.add('hidden'); return; }
-  const occ = formConfig.slotOccupancy?.[dateVal];
-  const { isAM, isPM } = getTimeAffects(rTime);
-  const hit = (isAM && occ?.AM?.devices?.['雷射雕刻機'] > 0) || (isPM && occ?.PM?.devices?.['雷射雕刻機'] > 0);
-  alertDiv.classList.toggle('hidden', !hit);
+  const detailDiv = document.getElementById('laserNoiseDetail');
+  const chk = document.getElementById('chkLaserNoiseConfirm');
+  if (!alertDiv) return false;
+
+  const hits = [];
+  const checkSlot = (dateStr, timeStr, label, startFallbackId) => {
+    if (!dateStr) return;
+    const occ = formConfig.slotOccupancy?.[dateStr];
+    if (!occ) return;
+
+    let isAM = false;
+    let isPM = false;
+    if (timeStr) {
+      const aff = getTimeAffects(timeStr);
+      isAM = aff.isAM;
+      isPM = aff.isPM;
+    } else if (startFallbackId && currentMode !== 'group') {
+      const startVal = document.getElementById(startFallbackId)?.value || '';
+      if (!startVal) return;
+      const startHour = parseInt(startVal.split(':')[0], 10);
+      if (isNaN(startHour)) return;
+      isAM = startHour < 12;
+      isPM = startHour >= 12;
+    } else {
+      return;
+    }
+
+    if (isAM && occ?.AM?.devices?.['雷射雕刻機'] > 0) hits.push(`${label}（${dateStr} 上午）`);
+    if (isPM && occ?.PM?.devices?.['雷射雕刻機'] > 0) hits.push(`${label}（${dateStr} 下午）`);
+  };
+
+  const rDate = document.getElementById('reserveDate')?.value || '';
+  const rTime = document.getElementById('reserveTime')?.value || '';
+  checkSlot(rDate, rTime, '主時段', 'startTimeSelect');
+
+  if (!isVolunteerUser) {
+    const isGroup = currentMode === 'group';
+    [1, 2].forEach(num => {
+      const bd = document.getElementById(isGroup ? `gBackupDate${num}` : `backupDate${num}`)?.value || '';
+      const bt = document.getElementById(isGroup ? `gBackupTime${num}` : `backupTime${num}`)?.value || '';
+      if (bd && bt) checkSlot(bd, bt, `備案 ${num}`, null);
+    });
+  }
+
+  const key = hits.join('|');
+  if (hits.length === 0) {
+    alertDiv.classList.add('hidden');
+    if (detailDiv) detailDiv.textContent = '';
+    if (chk) chk.checked = false;
+    lastLaserNoiseKey = '';
+    return false;
+  }
+
+  if (detailDiv) {
+    detailDiv.textContent = `您選擇的「${hits.join('、')}」已有其他讀者預約使用「雷射雕刻機」，操作期間會產生較大噪音與氣味，如不介意並願自備耳塞與口罩，請勾選下方同意後再送出申請。`;
+  }
+  alertDiv.classList.remove('hidden');
+  if (key !== lastLaserNoiseKey) {
+    if (chk) chk.checked = false;
+    lastLaserNoiseKey = key;
+  }
+  return true;
 }
 
 function renderVolunteerPartnersList() {
@@ -1760,6 +1835,13 @@ function renderPiggybackBoard(dateStr) {
   });
 
   const occ = formConfig.slotOccupancy?.[dateStr];
+  const laserSessions = [];
+  if (occ?.AM?.devices?.['雷射雕刻機'] > 0) laserSessions.push('上午');
+  if (occ?.PM?.devices?.['雷射雕刻機'] > 0) laserSessions.push('下午');
+  if (laserSessions.length > 0) {
+    infoItems.push(`<span class="text-danger fw-bold">🔊 注意：當日 ${laserSessions.join('、')}已有「雷射雕刻機」預約，現場將有較大噪音與氣味；若預約同時段，請務必於下方勾選確認可接受。</span>`);
+  }
+
   const fullAM = occ?.AM?.count >= 5;
   const fullPM = occ?.PM?.count >= 5;
   if (fullAM) infoItems.push('🚫 上午已滿 5 組，無法預約');
@@ -1954,7 +2036,7 @@ function validateBackupSlot(dateStr, timeStr, labelStr) {
       for (const [eq, qty] of Object.entries(reqCounts)) {
         const meta = getEquipMeta(eq);
         if (!meta.isOpen) { alert(`設備「${eq}」目前狀態為「${meta.statusText}」。`); return false; }
-        if (eq === '雷射雕刻機' && s.data.count > 0) { alert(`${labelStr} (${dateStr}) ${s.name}已有他人使用，不可借出雷雕機。`); return false; }
+        if (eq === '雷射雕刻機' && s.data.count > 0) { alert(`${labelStr} (${dateStr}) ${s.name}已有其他讀者使用空間，為避免噪音與氣味影響他人，無法預約雷射雕刻機。`); return false; }
         const used = (s.data.devices && s.data.devices[eq]) || 0;
         if (used + qty > meta.availQty) {
           alert(`${labelStr} (${dateStr}) ${s.name}「${eq}」可用台數不足（剩餘 ${Math.max(0, meta.availQty - used)} 台）。`);
@@ -1994,6 +2076,7 @@ function validateBackupSlot(dateStr, timeStr, labelStr) {
         document.getElementById(dId).value = '';
         resetVisibleBackupTime();
         setInlineTimeAlert(alertId, '');
+        checkLaserNoiseAlert();
         return;
       }
       if (isG) {
@@ -2003,6 +2086,7 @@ function validateBackupSlot(dateStr, timeStr, labelStr) {
         populateStartOptionsForDate(dVal, `b${num}Start`, `b${num}End`, tId, alertId, `備案${num} 開始時間...`, `備案${num} 結束時間...`);
         updateBackupEndOptions(`b${num}Start`, `b${num}End`, tId, dId);
       }
+      checkLaserNoiseAlert();
       return;
     }
 
@@ -2014,6 +2098,7 @@ function validateBackupSlot(dateStr, timeStr, labelStr) {
         populateStartOptionsForDate(dVal, `b${num}Start`, `b${num}End`, tId, alertId, `備案${num} 開始時間...`, `備案${num} 結束時間...`);
       }
     }
+    checkLaserNoiseAlert();
   });
 });
 
@@ -2067,7 +2152,7 @@ document.getElementById('btnToPhase3').addEventListener('click', function() {
       for (const [eq, qty] of Object.entries(reqCounts)) {
         const meta = getEquipMeta(eq);
         if (!meta.isOpen) { alert(`設備「${eq}」目前狀態為「${meta.statusText}」。`); return; }
-        if (eq === '雷射雕刻機' && s.data.count > 0) { alert(`該主時段 (${s.name}) 已有他人使用場地，不可再借出雷雕機。`); return; }
+        if (eq === '雷射雕刻機' && s.data.count > 0) { alert(`該主時段 (${s.name}) 已有其他讀者使用空間，為避免噪音與氣味影響他人，無法預約雷射雕刻機。`); return; }
         const used = (s.data.devices && s.data.devices[eq]) || 0;
         if (used + qty > meta.availQty) {
           alert(`該主時段 (${s.name})「${eq}」剩餘可用 ${Math.max(0, meta.availQty - used)} 台（您申請 ${qty} 台），請改選其他時段。`);
@@ -2086,6 +2171,14 @@ document.getElementById('btnToPhase3').addEventListener('click', function() {
     if (!validateBackupSlot(b1d, b1t, '備案 1')) return;
     if (b2d && !validateBackupDate(b2d, '備案 2')) return;
     if (!validateBackupSlot(b2d, b2t, '備案 2')) return;
+  }
+
+  const hasLaserNoise = checkLaserNoiseAlert();
+  if (hasLaserNoise && !document.getElementById('chkLaserNoiseConfirm').checked) {
+    alert('您選擇的預約時段已有他人預約「雷射雕刻機」，請先勾選確認「可以接受現場噪音與氣味」後再繼續申請。');
+    const box = document.getElementById('laserNoiseAlert');
+    if (box) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return;
   }
 
   if (document.getElementById('buyYes').checked && applyType !== '體驗課程') {
@@ -2135,12 +2228,14 @@ function proceedToPhase3() {
     ? `<div class="text-primary fw-bold">跨時段拆單：上午＋下午共 2 筆（偏好：${document.querySelector('input[name="crossSlotPref"]:checked')?.value || '允許拆單'}）</div>`
     : '';
   const feeWarn = eq2 ? '<div class="text-danger fw-bold">※ 已確認：預約第 2 台設備，無論有無使用皆以 2 台計費</div>' : '';
+  const laserWarn = checkLaserNoiseAlert() ? '<div class="text-danger small fw-bold">🔊 已確認可接受同場次雷射雕刻機之噪音與氣味</div>' : '';
 
   document.getElementById('summaryContent').innerHTML = `
     <div><strong>日期時段：</strong>${escHtml(rDate)}　${escHtml(rTime)}</div>
     ${cross}
     <div><strong>申請項目：</strong>${escHtml(applyType)} — ${escHtml(eq1)}${eq2 ? '、' + escHtml(eq2) : ''}</div>
     ${feeWarn}
+    ${laserWarn}
     <div><strong>預計耗材：</strong>${escHtml(cons)} <span class="text-muted">（僅供參考，不予保留，請依現場庫存為準）</span></div>`;
 
   document.getElementById('phase2').classList.add('hidden');
