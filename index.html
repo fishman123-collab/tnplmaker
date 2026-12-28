@@ -391,6 +391,7 @@
                   </div>
                 </div>
                 <input type="hidden" name="reserveTime" id="reserveTime">
+                <div id="mainTimeAlert" class="small text-danger fw-bold mt-1 hidden"></div>
                 <div class="form-text text-muted mt-2" id="timeSlotHint">註：12:00-14:00 中午休館未開放，跨上下午預約將自動拆為「上午」「下午」兩筆分別媒合志工。</div>
               </div>
 
@@ -419,6 +420,7 @@
               <div id="secGroupTimeSlot" class="mb-3 hidden">
                 <label class="form-label">團體預約時段 <span class="required-star">*</span></label>
                 <select class="form-select" id="groupTimeSelect"></select>
+                <div id="groupTimeAlert" class="small text-danger fw-bold mt-1 hidden"></div>
                 <div id="groupFullDayAlert" class="alert alert-warning mt-2 hidden">
                   <i class="bi bi-info-circle-fill me-1"></i> <strong>全日使用提醒：</strong>12:00-14:00 教室關閉休館，費用金額為每人 600 元。
                 </div>
@@ -434,6 +436,7 @@
                       <div class="col-md-4"><select class="form-select form-select-sm" id="b1Start"><option value="">備案1 開始時間...</option></select></div>
                       <div class="col-md-4"><select class="form-select form-select-sm" id="b1End"><option value="">備案1 結束時間...</option></select></div>
                     </div>
+                    <div id="b1Alert" class="small text-danger fw-bold mt-1 hidden"></div>
                   </div>
                   <div class="p-3 rounded bg-light border">
                     <label class="form-label small text-muted fw-bold">備案日期 2 與時段</label>
@@ -442,6 +445,7 @@
                       <div class="col-md-4"><select class="form-select form-select-sm" id="b2Start"><option value="">備案2 開始時間...</option></select></div>
                       <div class="col-md-4"><select class="form-select form-select-sm" id="b2End"><option value="">備案2 結束時間...</option></select></div>
                     </div>
+                    <div id="b2Alert" class="small text-danger fw-bold mt-1 hidden"></div>
                   </div>
                 </div>
                 <div id="secGroupBackup" class="hidden">
@@ -451,6 +455,7 @@
                       <div class="col-md-6"><input type="date" class="form-control form-control-sm check-date-rule" id="gBackupDate1" onkeydown="return false" onclick="this.showPicker && this.showPicker()"></div>
                       <div class="col-md-6"><select class="form-select form-select-sm" id="gBackupTime1"></select></div>
                     </div>
+                    <div id="gb1Alert" class="small text-danger fw-bold mt-1 hidden"></div>
                   </div>
                   <div class="p-3 rounded bg-light border">
                     <label class="form-label small text-muted fw-bold">團體備案日期 2 與時段</label>
@@ -458,6 +463,7 @@
                       <div class="col-md-6"><input type="date" class="form-control form-control-sm check-date-rule" id="gBackupDate2" onkeydown="return false" onclick="this.showPicker && this.showPicker()"></div>
                       <div class="col-md-6"><select class="form-select form-select-sm" id="gBackupTime2"></select></div>
                     </div>
+                    <div id="gb2Alert" class="small text-danger fw-bold mt-1 hidden"></div>
                   </div>
                 </div>
                 <input type="hidden" name="backupTime1" id="backupTime1">
@@ -597,7 +603,7 @@
 <script>
 // 部署至 GitHub Pages 時，請填入 GAS Web App 的 /exec 網址；
 // 若直接放在 GAS 專案內（HtmlService），保持空白即可自動使用 google.script.run。
-const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbxwxZJc_VPNBB4H9XlE6EypqgJ-Msrw0uh4n8OuMZCAuM-8JJ3GbKz2ulHuOemZbL4dXA/exec';
+const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyxmdILjuLew0mJ-2PDqQ7i7-kqgF0WHFl5bBpUUmG6pMlTkOlcf-oXz6MX7Z_ncNM/exec';
 
 function callBackend(action, payload) {
   if (typeof google !== 'undefined' && google.script && google.script.run && !GAS_API_URL) {
@@ -677,9 +683,9 @@ window.onload = function() {
     checkLaserNoiseAlert();
   });
 
-  document.getElementById('b1Start').addEventListener('change', () => updateBackupEndOptions('b1Start', 'b1End', 'backupTime1'));
+  document.getElementById('b1Start').addEventListener('change', () => updateBackupEndOptions('b1Start', 'b1End', 'backupTime1', 'backupDate1'));
   document.getElementById('b1End').addEventListener('change', () => syncBackupTimeValue('b1Start', 'b1End', 'backupTime1'));
-  document.getElementById('b2Start').addEventListener('change', () => updateBackupEndOptions('b2Start', 'b2End', 'backupTime2'));
+  document.getElementById('b2Start').addEventListener('change', () => updateBackupEndOptions('b2Start', 'b2End', 'backupTime2', 'backupDate2'));
   document.getElementById('b2End').addEventListener('change', () => syncBackupTimeValue('b2Start', 'b2End', 'backupTime2'));
 
   document.getElementById('gBackupTime1').addEventListener('change', function() { document.getElementById('backupTime1').value = this.value; });
@@ -918,25 +924,167 @@ function updateApplyTypeUI() {
   clearDateAndTime();
 }
 
-function populateStartTimeOptions() {
-  const startSelect = document.getElementById('startTimeSelect');
-  const b1Select = document.getElementById('b1Start');
-  const b2Select = document.getElementById('b2Start');
-  startSelect.innerHTML = '<option value="" disabled selected>請選擇...</option>';
-  b1Select.innerHTML = '<option value="">備案1 開始時間...</option>';
-  b2Select.innerHTML = '<option value="">備案2 開始時間...</option>';
-  const hours = isVolunteerUser ? [9, 10, 11, 12, 13, 14, 15, 16] : [9, 10, 11, 14, 15, 16];
-  hours.forEach(h => {
+function getDateSessionAvailability(dateStr) {
+  if (!dateStr || isVolunteerUser) {
+    return { amAvailable: true, pmAvailable: true, amReason: '', pmReason: '' };
+  }
+  const dayCourses = formConfig.courseSchedule?.filter(c => c.date === dateStr) || [];
+  const hasAMCourse = dayCourses.some(c => ['AM', 'FD', 'ALL'].includes(c.session));
+  const hasPMCourse = dayCourses.some(c => ['PM', 'FD', 'ALL'].includes(c.session));
+
+  const occ = formConfig.slotOccupancy?.[dateStr];
+  const applyType = (currentMode === 'group')
+    ? document.querySelector('input[name="groupMode"]:checked')?.value
+    : document.querySelector('input[name="applyType"]:checked')?.value;
+  const isExpCourse = applyType === '體驗課程';
+  const reqCounts = (applyType === '設備使用') ? getRequestedEquipCounts() : {};
+
+  const evalSlot = (hasCourse, slotData, label) => {
+    if (hasCourse) return { available: false, reason: `${label}已有創客課程` };
+    if (!slotData) return { available: true, reason: '' };
+    if (isExpCourse) {
+      if (slotData.count > 0) return { available: false, reason: `${label}已有人預約` };
+      return { available: true, reason: '' };
+    }
+    if (slotData.isExperienceCourse) return { available: false, reason: `${label}已有體驗課程預約` };
+    if (currentMode === 'individual' && slotData.isGroupLocked) return { available: false, reason: `${label}已有團體包場` };
+    if (currentMode === 'group' && slotData.isIndividualExist) return { available: false, reason: `${label}已有個人預約` };
+    if (slotData.count >= 5) return { available: false, reason: `${label}已額滿（達 5 組上限）` };
+
+    for (const [eq, qty] of Object.entries(reqCounts)) {
+      const meta = getEquipMeta(eq);
+      if (!meta.isOpen) return { available: false, reason: `設備「${eq}」目前狀態為「${meta.statusText}」` };
+      if (eq === '雷射雕刻機' && slotData.count > 0) return { available: false, reason: `${label}已有他人使用，不可借出雷雕機` };
+      const used = (slotData.devices && slotData.devices[eq]) || 0;
+      if (used + qty > meta.availQty) {
+        return { available: false, reason: `${label}「${eq}」可用台數不足（剩餘 ${Math.max(0, meta.availQty - used)} 台）` };
+      }
+    }
+    return { available: true, reason: '' };
+  };
+
+  const am = evalSlot(hasAMCourse, occ?.AM, '上午');
+  const pm = evalSlot(hasPMCourse, occ?.PM, '下午');
+  return {
+    amAvailable: am.available,
+    pmAvailable: pm.available,
+    amReason: am.reason,
+    pmReason: pm.reason
+  };
+}
+
+function setInlineTimeAlert(alertId, msg) {
+  const el = document.getElementById(alertId);
+  if (!el) return;
+  if (msg) {
+    el.textContent = msg;
+    el.classList.remove('hidden');
+  } else {
+    el.textContent = '';
+    el.classList.add('hidden');
+  }
+}
+
+function populateStartOptionsForDate(dateStr, startId, endId, hiddenId, alertId, placeholderStart, placeholderEnd) {
+  const startSelect = document.getElementById(startId);
+  const endSelect = document.getElementById(endId);
+  if (!startSelect) return;
+
+  const prevStart = startSelect.value;
+  startSelect.innerHTML = `<option value=""${startId === 'startTimeSelect' ? ' disabled selected' : ''}>${placeholderStart}</option>`;
+  const avail = getDateSessionAvailability(dateStr);
+  const allHours = isVolunteerUser ? [9, 10, 11, 12, 13, 14, 15, 16] : [9, 10, 11, 14, 15, 16];
+
+  allHours.forEach(h => {
+    if (!isVolunteerUser && dateStr) {
+      if (h < 12 && !avail.amAvailable) return;
+      if (h >= 12 && !avail.pmAvailable) return;
+    }
     const valStr = (h < 10 ? '0' : '') + h + ':00';
     startSelect.add(new Option(valStr, valStr));
-    b1Select.add(new Option(valStr, valStr));
-    b2Select.add(new Option(valStr, valStr));
   });
+
+  if (dateStr && !isVolunteerUser) {
+    if (!avail.amAvailable && !avail.pmAvailable) {
+      setInlineTimeAlert(alertId, `⚠️ ${dateStr} 上午與下午皆無法預約（${avail.amReason}；${avail.pmReason}）。`);
+    } else if (!avail.amAvailable) {
+      setInlineTimeAlert(alertId, `⚠️ ${dateStr} ${avail.amReason}，僅開放下午時段。`);
+    } else if (!avail.pmAvailable) {
+      setInlineTimeAlert(alertId, `⚠️ ${dateStr} ${avail.pmReason}，僅開放上午時段。`);
+    } else {
+      setInlineTimeAlert(alertId, '');
+    }
+  } else {
+    setInlineTimeAlert(alertId, '');
+  }
+
+  const stillValid = Array.from(startSelect.options).some(o => o.value && o.value === prevStart);
+  if (stillValid) {
+    startSelect.value = prevStart;
+  } else {
+    startSelect.value = '';
+    if (endSelect) endSelect.innerHTML = `<option value=""${endId === 'endTimeSelect' ? ' disabled selected' : ''}>${placeholderEnd}</option>`;
+    if (hiddenId) {
+      const hEl = document.getElementById(hiddenId);
+      if (hEl) hEl.value = '';
+    }
+  }
+}
+
+function refreshGroupTimeOptionsForDate(dateStr, selectId, alertId, placeholderText) {
+  const sel = document.getElementById(selectId);
+  if (!sel) return;
+  const selectedMode = document.querySelector('input[name="groupMode"]:checked')?.value || '自主設備使用';
+  const prevVal = sel.value;
+  sel.innerHTML = `<option value=""${selectId === 'groupTimeSelect' ? ' disabled selected' : ''}>${placeholderText}</option>`;
+
+  const avail = getDateSessionAvailability(dateStr);
+  const canAM = !dateStr || avail.amAvailable;
+  const canPM = !dateStr || avail.pmAvailable;
+  if (canAM) sel.add(new Option('09:00-12:00 (上午 3小時)', '09:00-12:00'));
+  if (canPM) sel.add(new Option('14:00-17:00 (下午 3小時)', '14:00-17:00'));
+  if (selectedMode !== '體驗課程' && canAM && canPM) {
+    sel.add(new Option('09:00-17:00 (全日 6小時)', '09:00-17:00'));
+  }
+
+  if (dateStr) {
+    if (!avail.amAvailable && !avail.pmAvailable) {
+      setInlineTimeAlert(alertId, `⚠️ ${dateStr} 上午與下午皆無法包場（${avail.amReason}；${avail.pmReason}）。`);
+    } else if (!avail.amAvailable) {
+      setInlineTimeAlert(alertId, `⚠️ ${dateStr} ${avail.amReason}，僅開放下午時段。`);
+    } else if (!avail.pmAvailable) {
+      setInlineTimeAlert(alertId, `⚠️ ${dateStr} ${avail.pmReason}，僅開放上午時段。`);
+    } else {
+      setInlineTimeAlert(alertId, '');
+    }
+  } else {
+    setInlineTimeAlert(alertId, '');
+  }
+
+  const ok = Array.from(sel.options).some(o => o.value && o.value === prevVal);
+  sel.value = ok ? prevVal : '';
+}
+
+function populateStartTimeOptions() {
+  populateStartOptionsForDate(
+    document.getElementById('reserveDate').value,
+    'startTimeSelect', 'endTimeSelect', 'reserveTime', 'mainTimeAlert', '請選擇...', '請選擇...'
+  );
+  populateStartOptionsForDate(
+    document.getElementById('backupDate1').value,
+    'b1Start', 'b1End', 'backupTime1', 'b1Alert', '備案1 開始時間...', '備案1 結束時間...'
+  );
+  populateStartOptionsForDate(
+    document.getElementById('backupDate2').value,
+    'b2Start', 'b2End', 'backupTime2', 'b2Alert', '備案2 開始時間...', '備案2 結束時間...'
+  );
 }
 
 function updateEndTimeOptions() {
-  const startVal = document.getElementById('startTimeSelect').value;
+  const startSelect = document.getElementById('startTimeSelect');
+  const startVal = startSelect.value;
   const endSelect = document.getElementById('endTimeSelect');
+  const prevEnd = endSelect.value;
   endSelect.innerHTML = '<option value="" disabled selected>請選擇...</option>';
   if (!startVal) {
     syncReserveTimeValue();
@@ -949,31 +1097,21 @@ function updateEndTimeOptions() {
   const startHour = parseInt(startVal.split(':')[0], 10);
   const allEndTimes = isVolunteerUser ? [10, 11, 12, 13, 14, 15, 16, 17] : [10, 11, 12, 15, 16, 17];
   const selectedDate = document.getElementById('reserveDate').value;
-  const dayCourses = formConfig.courseSchedule?.filter(c => c.date === selectedDate) || [];
-  const hasAMCourse = dayCourses.some(c => ['AM', 'FD', 'ALL'].includes(c.session));
-  const hasPMCourse = dayCourses.some(c => ['PM', 'FD', 'ALL'].includes(c.session));
-  const occ = formConfig.slotOccupancy?.[selectedDate];
-  let amUnavailable = hasAMCourse;
-  let pmUnavailable = hasPMCourse;
-
-  if (currentMode === 'individual') {
-    if (occ?.AM?.isGroupLocked || (occ?.AM?.count >= 5)) amUnavailable = true;
-    if (occ?.PM?.isGroupLocked || (occ?.PM?.count >= 5)) pmUnavailable = true;
-  } else {
-    if (occ?.AM?.isIndividualExist || occ?.AM?.isGroupLocked || (occ?.AM?.count >= 5)) amUnavailable = true;
-    if (occ?.PM?.isIndividualExist || occ?.PM?.isGroupLocked || (occ?.PM?.count >= 5)) pmUnavailable = true;
-  }
+  const avail = getDateSessionAvailability(selectedDate);
 
   allEndTimes.forEach(h => {
     if (h > startHour) {
-      if (!isVolunteerUser) {
-        if (amUnavailable && startHour < 12) return;
-        if (pmUnavailable && h > 12) return;
+      if (!isVolunteerUser && selectedDate) {
+        if (!avail.amAvailable && startHour < 12) return;
+        if (!avail.pmAvailable && h > 12) return;
       }
       const timeStr = (h < 10 ? '0' : '') + h + ':00';
       endSelect.add(new Option(timeStr, timeStr));
     }
   });
+  if (Array.from(endSelect.options).some(o => o.value && o.value === prevEnd)) {
+    endSelect.value = prevEnd;
+  }
   syncReserveTimeValue();
   updateCrossSlotUI();
   updateEquipSelect1Options();
@@ -1002,16 +1140,33 @@ function updateCrossSlotUI() {
   }
 }
 
-function updateBackupEndOptions(startId, endId, hiddenId) {
+function updateBackupEndOptions(startId, endId, hiddenId, dateInputId) {
   const startVal = document.getElementById(startId).value;
   const endSelect = document.getElementById(endId);
-  endSelect.innerHTML = '<option value="">結束時間...</option>';
-  if (!startVal) return;
+  const prevEnd = endSelect.value;
+  const num = startId.includes('1') ? '1' : '2';
+  endSelect.innerHTML = `<option value="">備案${num} 結束時間...</option>`;
+  if (!startVal) {
+    syncBackupTimeValue(startId, endId, hiddenId);
+    return;
+  }
   const startHour = parseInt(startVal.split(':')[0], 10);
+  const dateStr = dateInputId ? (document.getElementById(dateInputId)?.value || '') : '';
+  const avail = getDateSessionAvailability(dateStr);
   const allEndTimes = isVolunteerUser ? [10, 11, 12, 13, 14, 15, 16, 17] : [10, 11, 12, 15, 16, 17];
   allEndTimes.forEach(h => {
-    if (h > startHour) endSelect.add(new Option((h < 10 ? '0' : '') + h + ':00', (h < 10 ? '0' : '') + h + ':00'));
+    if (h > startHour) {
+      if (!isVolunteerUser && dateStr) {
+        if (!avail.amAvailable && startHour < 12) return;
+        if (!avail.pmAvailable && h > 12) return;
+      }
+      const timeStr = (h < 10 ? '0' : '') + h + ':00';
+      endSelect.add(new Option(timeStr, timeStr));
+    }
   });
+  if (Array.from(endSelect.options).some(o => o.value && o.value === prevEnd)) {
+    endSelect.value = prevEnd;
+  }
   syncBackupTimeValue(startId, endId, hiddenId);
 }
 
@@ -1266,6 +1421,15 @@ function clearDateAndTime() {
   document.getElementById('groupTimeSelect').value = '';
   document.getElementById('piggybackBoard').classList.add('hidden');
   document.getElementById('secCrossSlotPref').classList.add('hidden');
+  setInlineTimeAlert('mainTimeAlert', '');
+  setInlineTimeAlert('groupTimeAlert', '');
+  populateStartTimeOptions();
+  if (document.getElementById('gBackupDate1')?.value) {
+    refreshGroupTimeOptionsForDate(document.getElementById('gBackupDate1').value, 'gBackupTime1', 'gb1Alert', '同上時段 (備案1)...');
+  }
+  if (document.getElementById('gBackupDate2')?.value) {
+    refreshGroupTimeOptionsForDate(document.getElementById('gBackupDate2').value, 'gBackupTime2', 'gb2Alert', '同上時段 (備案2)...');
+  }
   checkLaserNoiseAlert();
   renderCalendarGrid();
 }
@@ -1510,7 +1674,13 @@ function selectCalendarDate(dateStr, isDisabled) {
     piggyContent.innerHTML = infoItems.length > 0 ? infoItems.join('<br>') : '當日尚無其他創客課程或已核准預約。';
     piggyBoard.classList.remove('hidden');
   }
-  updateEndTimeOptions();
+  if (currentMode === 'group') {
+    refreshGroupTimeOptionsForDate(dateStr, 'groupTimeSelect', 'groupTimeAlert', '請選擇時段...');
+    document.getElementById('reserveTime').value = document.getElementById('groupTimeSelect').value || '';
+  } else {
+    populateStartOptionsForDate(dateStr, 'startTimeSelect', 'endTimeSelect', 'reserveTime', 'mainTimeAlert', '請選擇...', '請選擇...');
+    updateEndTimeOptions();
+  }
 }
 
 /* --- 第一步：資格驗證（黑名單、停權列表、4 單上限） --- */
@@ -1677,13 +1847,45 @@ function validateBackupSlot(dateStr, timeStr, labelStr) {
     const num = id.includes('1') ? 1 : 2;
     const dId = isG ? `gBackupDate${num}` : `backupDate${num}`;
     const tId = isG ? `gBackupTime${num}` : `backupTime${num}`;
+    const alertId = isG ? `gb${num}Alert` : `b${num}Alert`;
     const lbl = (isG ? '團體備案 ' : '備案 ') + num;
     const dVal = document.getElementById(dId).value;
     const tVal = document.getElementById(tId).value;
-    if (id.includes('Date') && dVal && !validateBackupDate(dVal, lbl)) { document.getElementById(dId).value = ''; return; }
-    if (dVal && tVal && !validateBackupSlot(dVal, tVal, lbl)) {
+
+    const resetVisibleBackupTime = () => {
       document.getElementById(tId).value = '';
-      if (id.includes('Time') && this.tagName !== 'SELECT') this.value = '';
+      if (isG) {
+        document.getElementById(`gBackupTime${num}`).value = '';
+      } else {
+        document.getElementById(`b${num}Start`).value = '';
+        document.getElementById(`b${num}End`).innerHTML = `<option value="">備案${num} 結束時間...</option>`;
+      }
+    };
+
+    if (id.includes('Date')) {
+      if (dVal && !validateBackupDate(dVal, lbl)) {
+        document.getElementById(dId).value = '';
+        resetVisibleBackupTime();
+        setInlineTimeAlert(alertId, '');
+        return;
+      }
+      if (isG) {
+        refreshGroupTimeOptionsForDate(dVal, `gBackupTime${num}`, alertId, `同上時段 (備案${num})...`);
+        document.getElementById(tId).value = document.getElementById(`gBackupTime${num}`).value || '';
+      } else {
+        populateStartOptionsForDate(dVal, `b${num}Start`, `b${num}End`, tId, alertId, `備案${num} 開始時間...`, `備案${num} 結束時間...`);
+        updateBackupEndOptions(`b${num}Start`, `b${num}End`, tId, dId);
+      }
+      return;
+    }
+
+    if (dVal && tVal && !validateBackupSlot(dVal, tVal, lbl)) {
+      resetVisibleBackupTime();
+      if (isG) {
+        refreshGroupTimeOptionsForDate(dVal, `gBackupTime${num}`, alertId, `同上時段 (備案${num})...`);
+      } else {
+        populateStartOptionsForDate(dVal, `b${num}Start`, `b${num}End`, tId, alertId, `備案${num} 開始時間...`, `備案${num} 結束時間...`);
+      }
     }
   });
 });
