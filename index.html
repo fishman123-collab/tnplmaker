@@ -402,7 +402,7 @@
                   <i class="bi bi-diagram-2-fill"></i> 您選擇了跨上午與下午的時段（將拆分為 2 筆預約，佔用 2 個額度）
                 </div>
                 <div id="crossSlotQuotaWarn" class="alert alert-danger py-2 small mb-2 hidden"></div>
-                <div class="small text-dark mb-2">因值班志工可能僅能支援上午或下午，請選擇您的媒合偏好：</div>
+                <div class="small text-dark mb-2">因值班志工可能僅能支援上午或下午，請選擇您的媒合偏好（<strong>本設定將一體適用於主時段與所有備案</strong>）：</div>
                 <div class="form-check mb-2">
                   <input class="form-check-input" type="radio" name="crossSlotPref" id="crossSplitOk" value="允許拆單" checked>
                   <label class="form-check-label fw-bold" for="crossSplitOk">
@@ -448,6 +448,7 @@
                     </div>
                     <div id="b2Alert" class="small text-danger fw-bold mt-1 hidden"></div>
                   </div>
+                  <div id="backupCrossHint" class="form-text text-muted mt-2">註：主時段為單一時段（半日）時，備案不可跨上下午；如需預約跨上下午整日時段，請先於主時段選擇跨上下午時間，或另填一筆申請。</div>
                 </div>
                 <div id="secGroupBackup" class="hidden">
                   <div class="p-3 mb-2 rounded bg-light border">
@@ -680,6 +681,10 @@ function isCrossAfternoon(timeStr) {
   const m = String(timeStr || '').match(/(\d{1,2}):\d{2}\s*[-~～]\s*(\d{1,2}):\d{2}/);
   if (!m) return false;
   return parseInt(m[1], 10) < 12 && parseInt(m[2], 10) > 12;
+}
+
+function isMainCrossAfternoon() {
+  return currentMode === 'individual' && !isVolunteerUser && isCrossAfternoon(document.getElementById('reserveTime')?.value || '');
 }
 
 window.onload = function() {
@@ -1176,6 +1181,7 @@ function syncReserveTimeValue() {
 function updateCrossSlotUI() {
   const box = document.getElementById('secCrossSlotPref');
   const warn = document.getElementById('crossSlotQuotaWarn');
+  const hint = document.getElementById('backupCrossHint');
   const rTime = document.getElementById('reserveTime').value;
   const show = (currentMode === 'individual' && !isVolunteerUser && isCrossAfternoon(rTime));
   box.classList.toggle('hidden', !show);
@@ -1185,6 +1191,19 @@ function updateCrossSlotUI() {
       warn.classList.remove('hidden');
     } else {
       warn.classList.add('hidden');
+    }
+  }
+  if (hint) {
+    hint.textContent = show
+      ? '註：主時段為跨上下午預約，備案可選跨上下午（將自動對應拆為上午單／下午單）或單邊半日時段，並一體適用上方跨時段媒合偏好。'
+      : '註：主時段為單一時段（半日）時，備案不可跨上下午；如需預約跨上下午整日時段，請先於主時段選擇跨上下午時間，或另填一筆申請。';
+  }
+  if (currentMode === 'individual' && !isVolunteerUser) {
+    if (document.getElementById('b1Start')?.value) {
+      updateBackupEndOptions('b1Start', 'b1End', 'backupTime1', 'backupDate1');
+    }
+    if (document.getElementById('b2Start')?.value) {
+      updateBackupEndOptions('b2Start', 'b2End', 'backupTime2', 'backupDate2');
     }
   }
 }
@@ -1202,9 +1221,11 @@ function updateBackupEndOptions(startId, endId, hiddenId, dateInputId) {
   const startHour = parseInt(startVal.split(':')[0], 10);
   const dateStr = dateInputId ? (document.getElementById(dateInputId)?.value || '') : '';
   const avail = getDateSessionAvailability(dateStr);
+  const allowCross = isVolunteerUser || currentMode === 'group' || isMainCrossAfternoon();
   const allEndTimes = isVolunteerUser ? [10, 11, 12, 13, 14, 15, 16, 17] : [10, 11, 12, 15, 16, 17];
   allEndTimes.forEach(h => {
     if (h > startHour) {
+      if (!allowCross && startHour < 12 && h > 12) return;
       if (!isVolunteerUser && dateStr) {
         if (!avail.amAvailable && startHour < 12) return;
         if (!avail.pmAvailable && h > 12) return;
@@ -1215,6 +1236,8 @@ function updateBackupEndOptions(startId, endId, hiddenId, dateInputId) {
   });
   if (Array.from(endSelect.options).some(o => o.value && o.value === prevEnd)) {
     endSelect.value = prevEnd;
+  } else if (prevEnd && !allowCross && startHour < 12 && parseInt(prevEnd.split(':')[0], 10) > 12) {
+    setInlineTimeAlert(`b${num}Alert`, '⚠️ 主時段為單一時段（半日），備案不可跨上下午；已清空備案結束時間，請重新選擇。');
   }
   syncBackupTimeValue(startId, endId, hiddenId);
 }
@@ -2009,6 +2032,11 @@ function validateBackupSlot(dateStr, timeStr, labelStr) {
   if (!dateStr) return true;
   if (!timeStr) { alert(`您填寫了${labelStr}，請選擇對應之備案時段。`); return false; }
 
+  if (currentMode === 'individual' && !isVolunteerUser && isCrossAfternoon(timeStr) && !isMainCrossAfternoon()) {
+    alert(`${labelStr} (${dateStr}) 不可跨上下午：主時段為單一時段（半日），如需預約跨上下午整日時段，請先於主時段選擇跨上下午時間，或另填一筆申請。`);
+    return false;
+  }
+
   const dayCourses = formConfig.courseSchedule?.filter(c => c.date === dateStr) || [];
   const hasAMCourse = dayCourses.some(c => ['AM', 'FD', 'ALL'].includes(c.session));
   const hasPMCourse = dayCourses.some(c => ['PM', 'FD', 'ALL'].includes(c.session));
@@ -2224,8 +2252,15 @@ function proceedToPhase3() {
   const cons = (applyType !== '體驗課程' && document.getElementById('buyYes').checked)
     ? getSelectedConsumableDetails().map(c => `${c.name} x${c.qty}`).join('、')
     : '無';
+  const b1d = document.getElementById(isGroup ? 'gBackupDate1' : 'backupDate1')?.value || '';
+  const b1t = document.getElementById(isGroup ? 'gBackupTime1' : 'backupTime1')?.value || '';
+  const b2d = document.getElementById(isGroup ? 'gBackupDate2' : 'backupDate2')?.value || '';
+  const b2t = document.getElementById(isGroup ? 'gBackupTime2' : 'backupTime2')?.value || '';
+  const backupHtml = isVolunteerUser ? '' : `
+    <div><strong>備案時段 1：</strong>${(b1d && b1t) ? `${escHtml(b1d)}　${escHtml(b1t)}` : '<span class="text-muted">無</span>'}</div>
+    <div><strong>備案時段 2：</strong>${(b2d && b2t) ? `${escHtml(b2d)}　${escHtml(b2t)}` : '<span class="text-muted">無</span>'}</div>`;
   const cross = (!isGroup && !isVolunteerUser && isCrossAfternoon(rTime))
-    ? `<div class="text-primary fw-bold">跨時段拆單：上午＋下午共 2 筆（偏好：${document.querySelector('input[name="crossSlotPref"]:checked')?.value || '允許拆單'}）</div>`
+    ? `<div class="text-primary fw-bold">跨時段拆單：上午＋下午共 2 筆（偏好：${escHtml(document.querySelector('input[name="crossSlotPref"]:checked')?.value || '允許拆單')}，一體適用於主時段與所有備案）</div>`
     : '';
   const feeWarn = eq2 ? '<div class="text-danger fw-bold">※ 已確認：預約第 2 台設備，無論有無使用皆以 2 台計費</div>' : '';
   const laserWarn = checkLaserNoiseAlert() ? '<div class="text-danger small fw-bold">🔊 已確認可接受同場次雷射雕刻機之噪音與氣味</div>' : '';
@@ -2233,6 +2268,7 @@ function proceedToPhase3() {
   document.getElementById('summaryContent').innerHTML = `
     <div><strong>日期時段：</strong>${escHtml(rDate)}　${escHtml(rTime)}</div>
     ${cross}
+    ${backupHtml}
     <div><strong>申請項目：</strong>${escHtml(applyType)} — ${escHtml(eq1)}${eq2 ? '、' + escHtml(eq2) : ''}</div>
     ${feeWarn}
     ${laserWarn}
