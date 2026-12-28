@@ -1,0 +1,1969 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>創客空間預約服務</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+  <style>
+    :root {
+      --maker-brown: #5d4037;
+      --maker-cream: #fffdf5;
+      --maker-beige: #f0ebe0;
+      --maker-green: #7cb342;
+      --maker-green-dark: #558b2f;
+      --maker-orange: #ffb74d;
+      --maker-yellow: #fffde7;
+      --maker-red: #ef5350;
+      --maker-border: 2px solid var(--maker-brown);
+      --maker-radius: 12px;
+    }
+
+    body {
+      background-color: var(--maker-beige);
+      font-family: "Microsoft JhengHei", "PingFang TC", "Heiti TC", sans-serif;
+      color: var(--maker-brown);
+      background-image: radial-gradient(#d7ccc8 1px, transparent 0);
+      background-size: 20px 20px;
+    }
+
+    .main-wrapper {
+      max-width: 920px;
+      margin: 24px auto;
+      background: var(--maker-cream);
+      padding: 26px 34px;
+      border-radius: var(--maker-radius);
+      border: var(--maker-border);
+      box-shadow: 5px 5px 0px rgba(93, 64, 55, 0.1);
+    }
+
+    @media (max-width: 576px) {
+      .main-wrapper { margin: 10px auto; padding: 16px 14px; }
+    }
+
+    .header-branding {
+      text-align: center;
+      margin-bottom: 22px;
+      background: #fff;
+      padding: 18px;
+      border-radius: var(--maker-radius);
+      border: var(--maker-border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    @media (min-width: 768px) {
+      .header-branding { flex-direction: row; justify-content: center; text-align: left; }
+    }
+
+    .header-mascot {
+      height: 110px;
+      width: auto;
+      filter: drop-shadow(3px 3px 0px rgba(0,0,0,0.1));
+      transition: transform 0.3s;
+    }
+    .header-mascot:hover { transform: rotate(-5deg) scale(1.05); }
+    .header-title h2 { font-weight: 900; margin: 0; color: var(--maker-brown); letter-spacing: 1px; }
+    .header-tagline { color: #8d6e63; font-weight: bold; margin-top: 4px; }
+
+    .progress-wrapper { position: relative; margin-bottom: 30px; padding: 0 10px; }
+    .progress-bar-bg { position: absolute; top: 20px; left: 0; width: 100%; height: 4px; background-color: #e0e0e0; z-index: 0; border-radius: 10px; }
+    .progress-steps { display: flex; justify-content: space-between; position: relative; z-index: 1; margin: 0; padding: 0; list-style: none; }
+    .step-item { text-align: center; width: 80px; opacity: 0.5; transition: all 0.3s; }
+    .step-item.active { opacity: 1; }
+    .step-circle { width: 40px; height: 40px; background: #fff; border: var(--maker-border); border-radius: 50%; line-height: 36px; margin: 0 auto 6px auto; font-weight: 900; font-size: 1.15rem; color: var(--maker-brown); }
+    .step-item.active .step-circle { background: var(--maker-green); color: white; border-color: var(--maker-brown); box-shadow: 2px 2px 0px rgba(0,0,0,0.2); }
+    .step-label { font-size: 0.85rem; font-weight: 700; color: var(--maker-brown); }
+
+    .nav-pills { margin-bottom: 22px; gap: 6px; }
+    .nav-pills .nav-link { border-radius: 50px; padding: 8px 20px; font-weight: 700; border: var(--maker-border); background-color: #fff; color: var(--maker-brown); }
+    .nav-pills .nav-link.active { background-color: var(--maker-brown); color: #fff; }
+
+    .calendar-container { background: #fff; border: var(--maker-border); border-radius: 12px; padding: 14px; margin-bottom: 22px; }
+    .calendar-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; text-align: center; }
+    .calendar-day-header { font-weight: 900; background: var(--maker-beige); padding: 6px 0; border-radius: 6px; font-size: 0.85rem; }
+    .calendar-cell { min-height: 82px; border: 1px solid #d7ccc8; border-radius: 8px; padding: 5px; background: #fff; display: flex; flex-direction: column; justify-content: space-between; cursor: pointer; transition: all 0.2s; position: relative; }
+    .calendar-cell:hover:not(.disabled) { border-color: var(--maker-green); transform: translateY(-2px); box-shadow: 0 4px 8px rgba(0,0,0,0.08); }
+    .calendar-cell.selected { border: 2px solid var(--maker-green); background-color: #f1f8e9; }
+    .calendar-cell.disabled { background-color: #eceff1; opacity: 0.58; cursor: not-allowed; border-color: #cfd8dc; }
+    .calendar-cell .day-number { font-weight: 900; font-size: 0.9rem; text-align: left; }
+    .calendar-cell .status-badge { font-size: 0.68rem; font-weight: bold; border-radius: 4px; padding: 2px 3px; display: block; margin-top: 2px; }
+    .badge-open { background-color: #e8f5e9; color: #2e7d32; border: 1px solid #a5d6a7; }
+    .badge-full { background-color: #ffebee; color: #c62828; border: 1px solid #ef9a9a; }
+    .badge-locked { background-color: #ede7f6; color: #4a148c; border: 1px solid #d1c4e9; }
+    .badge-closed-tag { background-color: #cfd8dc; color: #37474f; border: 1px solid #b0bec5; }
+    .badge-warning-tag { background-color: #fff3cd; color: #856404; border: 1px solid #ffeeba; }
+
+    .form-label { font-weight: 700; color: var(--maker-brown); }
+    .form-control, .form-select { border: 1px solid #8d6e63; border-radius: 8px; padding: 10px; background-color: #fff; }
+    .form-control:focus, .form-select:focus { border-color: var(--maker-green); box-shadow: 0 0 0 3px rgba(124, 179, 66, 0.2); }
+    .required-star { color: var(--maker-red); font-weight: bold; }
+
+    .btn { border: var(--maker-border); border-radius: 50px; font-weight: 700; padding: 10px 26px; box-shadow: 3px 3px 0px rgba(0,0,0,0.1); transition: transform 0.1s; }
+    .btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0px rgba(0,0,0,0.1); }
+    .btn-primary, .btn-success { background-color: var(--maker-green); border-color: var(--maker-brown); color: #fff; }
+    .btn-primary:hover, .btn-success:hover { background-color: var(--maker-green-dark); border-color: var(--maker-brown); }
+    .btn-outline-secondary { background: #fff; color: var(--maker-brown); }
+    .btn-outline-secondary:hover { background: #eee; }
+
+    .notice-box { background-color: var(--maker-yellow); border: 1px solid #fbc02d; border-radius: 8px; padding: 15px; font-size: 0.93rem; margin-bottom: 22px; }
+    .notice-box ol { padding-left: 20px; margin-bottom: 0; }
+    .notice-box li { margin-bottom: 4px; }
+
+    .fee-warning-strong {
+      background: #fff3e0;
+      border: 2px solid #ef6c00;
+      border-radius: 10px;
+      color: #b71c1c;
+    }
+
+    .hidden { display: none !important; }
+    .error-msg { color: var(--maker-red); font-weight: bold; font-size: 0.9em; margin-top: 5px; }
+    * { text-shadow: none !important; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <div class="main-wrapper">
+
+    <div class="header-branding">
+      <img src="https://drive.google.com/thumbnail?id=1MyKd02wHG1w7Je3FOCiFt-n6i4SJuFkS&sz=w2560" alt="創客空間吉祥物" class="header-mascot">
+      <div class="header-title">
+        <h2>創客空間預約服務</h2>
+        <div class="header-tagline">Make Ideas Happen!</div>
+      </div>
+    </div>
+
+    <ul class="nav nav-pills justify-content-center" id="pills-tab" role="tablist">
+      <li class="nav-item"><button class="nav-link active" id="pills-booking-tab" type="button" onclick="switchTabNav('individual')">個人預約申請</button></li>
+      <li class="nav-item"><button class="nav-link" id="pills-group-tab" type="button" onclick="switchTabNav('group')">團體預約申請</button></li>
+      <li class="nav-item"><button class="nav-link" id="pills-search-tab" type="button" onclick="switchTabNav('search')">進度查詢</button></li>
+      <li class="nav-item"><button class="nav-link" id="pills-status-tab" type="button" onclick="switchTabNav('status')">空間使用狀況</button></li>
+    </ul>
+
+    <div class="tab-content" id="pills-tabContent">
+      <div class="tab-pane fade show active" id="pills-booking" role="tabpanel">
+
+        <div class="progress-wrapper" id="progressBar">
+          <div class="progress-bar-bg"></div>
+          <ul class="progress-steps">
+            <li class="step-item active" id="step1"><div class="step-circle">1</div><div class="step-label">基本資料</div></li>
+            <li class="step-item" id="step2"><div class="step-circle">2</div><div class="step-label">預約內容</div></li>
+            <li class="step-item" id="step3"><div class="step-circle">3</div><div class="step-label">確認送出</div></li>
+          </ul>
+        </div>
+
+        <form id="bookingForm" novalidate>
+          <!-- Phase 1: 基本資料 -->
+          <div id="phase1">
+            <div class="notice-box" id="individualNotice">
+              <strong><i class="bi bi-exclamation-circle-fill"></i> 個人使用須知：</strong>
+              <ol>
+                <li>請自行留意智慧財產權相關法規。</li>
+                <li>請於使用日前 3~7 天前填表單預約（不含星期六日一及國定假日），以媒合值勤志工。</li>
+                <li>媒合時間為 2 個工作天，超過中午 12:00 申請者需 +1 天，不含星期六日一休館及國定假日。</li>
+                <li><strong>每人最多同時預約 4 個時段</strong>（含審核中、媒合中與尚未執行之已通過預約）；任一筆未通過或取消即釋放額度。</li>
+                <li>如欲取消，請於使用日前 3 天前至【進度查詢】取消。</li>
+                <li>通過與否將以電子郵件通知。遲到 15 分鐘或無故未到者，將停止預約 60 天。</li>
+                <li>空間可能有其他人同時使用。每個時段最多收納 5 組申請。</li>
+              </ol>
+            </div>
+
+            <div class="notice-box hidden" id="groupNotice" style="background-color: #e3f2fd; border-color: #90caf9;">
+              <strong><i class="bi bi-people-fill text-primary"></i> 團體租用申請須知 (8 ~ 15人)：</strong>
+              <ol>
+                <li>須於使用日前 14 天前申請預約，滿 8 人至 15 人即可申請。</li>
+                <li>團體租用會以 EMAIL 確認申請內容，請務必留意 EMAIL 信件，並保留序號以查看進度狀態。如聯絡不上，則於 2 日後直接取消，再請重新申請。</li>
+                <li>僅限名單中的人進場。全體成員皆需具備借閱證，請填寫完整姓名與身分證字號。</li>
+                <li>通知通過後 7 日內須完成繳費。未於 5 日前主動告知取消者，申請者與全體成員列入黑名單 1 年。</li>
+                <li>洽詢電話：承辦人 高先生 06-3035855 分機126。</li>
+              </ol>
+            </div>
+
+            <h4 class="section-header" id="phase1Title">基本資料與資格驗證</h4>
+
+            <div class="mb-3">
+              <label class="form-label"><span id="emailLabel">電子郵件</span> <span class="required-star">*</span></label>
+              <input type="email" class="form-control" name="email" id="emailInput" required placeholder="請輸入 Email">
+              <div class="form-check mt-2">
+                <input class="form-check-input" type="checkbox" required id="chkEmail">
+                <label class="form-check-label" for="chkEmail">通過與否將以電子郵件通知，敬請留意收信。</label>
+              </div>
+            </div>
+
+            <div class="row g-3 mb-4">
+              <div class="col-md-6"><label class="form-label"><span id="nameLabel">使用者姓名</span> <span class="required-star">*</span></label><input type="text" class="form-control" name="userName" id="userNameInput" required></div>
+              <div class="col-md-6" id="divAge"><label class="form-label">年齡 <span class="required-star">*</span></label><input type="number" class="form-control" name="userAge" id="userAge" min="12" required></div>
+              <div class="col-md-6" id="divIdType"><label class="form-label">證件類型 <span class="required-star">*</span></label><select class="form-select" name="idType" id="idType"><option value="臺灣身分證">臺灣身分證</option><option value="居留證">居留證 (ARC)</option><option value="護照">護照 (Passport)</option></select></div>
+              <div class="col-md-6"><label class="form-label"><span id="idLabel">身分證號 / 證號</span> <span class="required-star">*</span></label><input type="text" class="form-control" name="userId" id="userIdInput" required placeholder="請輸入證號"><div class="error-msg" id="idError"></div></div>
+              <div class="col-md-6" id="divPhone"><label class="form-label">連絡電話 <span class="required-star">*</span></label><input type="tel" class="form-control" name="userPhone" id="userPhoneInput" required></div>
+            </div>
+
+            <div class="p-3 mb-4 rounded" id="divIndividualCompanions" style="background-color: #fff; border: 1px solid #d7ccc8;">
+              <label class="form-label">陪同者資料 (選填-最多2位)</label>
+              <div class="row g-2">
+                <div class="col-6"><input type="text" class="form-control form-control-sm" name="companion2_name" placeholder="姓名 2"></div>
+                <div class="col-6"><input type="number" class="form-control form-control-sm" name="companion2_age" placeholder="年齡 2" min="1"></div>
+                <div class="col-6"><input type="text" class="form-control form-control-sm" name="companion3_name" placeholder="姓名 3"></div>
+                <div class="col-6"><input type="number" class="form-control form-control-sm" name="companion3_age" placeholder="年齡 3" min="1"></div>
+              </div>
+            </div>
+
+            <div class="p-4 mb-4 rounded border bg-white hidden" id="divGroupRoster">
+              <label class="form-label h6 text-primary"><i class="bi bi-card-checklist"></i> 全體成員借閱證名冊 (限 8 ~ 15 人，僅限名冊人員進場) <span class="required-star">*</span></label>
+              <div class="small text-muted mb-3">請填寫包含聯絡人在內的所有成員之姓名與身分證字號以供館員核對：</div>
+              <div id="groupRosterList"></div>
+              <button type="button" class="btn btn-sm btn-outline-primary mt-2" id="btnAddRosterMember"><i class="bi bi-plus-lg"></i> 新增成員 (最多15人)</button>
+            </div>
+
+            <div class="text-center">
+              <button type="button" class="btn btn-primary btn-lg" id="btnToPhase2">下一步 <i class="bi bi-arrow-right"></i></button>
+            </div>
+          </div>
+
+          <!-- Phase 2: 預約內容 -->
+          <div id="phase2" class="hidden">
+            <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+              <h4 class="section-header m-0">預約內容與時段選擇</h4>
+              <div id="quotaBadge" class="badge bg-info text-dark fs-6 px-3 py-2 hidden"></div>
+            </div>
+
+            <!-- 團體模式 -->
+            <div id="secGroupMode" class="hidden mb-4 p-4 shadow-sm bg-white rounded border">
+              <label class="form-label h5 text-primary">團體租用模式選擇 <span class="required-star">*</span></label>
+              <div class="row g-3 mt-1">
+                <div class="col-md-6">
+                  <div class="card p-3 h-100 border-primary">
+                    <div class="form-check">
+                      <input class="form-check-input" type="radio" name="groupMode" id="modeSelf" value="自主設備使用" checked>
+                      <label class="form-check-label fw-bold" for="modeSelf">【自主設備使用】</label>
+                    </div>
+                    <div class="small text-muted mt-2">
+                      <ul>
+                        <li>每人 300 元 (完整時段 3 小時)</li>
+                        <li>耗材費可折抵設備使用費</li>
+                        <li>若需額外設備依台數計費，需預先申請 (最多2項)</li>
+                        <li class="text-danger fw-bold">⚠️ 不可有教學行為</li>
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+                <div class="col-md-6">
+                  <div class="card p-3 h-100 border-success">
+                    <div class="form-check">
+                      <input class="form-check-input" type="radio" name="groupMode" id="modeCourse" value="體驗課程">
+                      <label class="form-check-label fw-bold text-success" for="modeCourse">【體驗課程】</label>
+                    </div>
+                    <div class="small text-muted mt-2">
+                      <ul>
+                        <li>每人 300 元，免收講師費</li>
+                        <li>每人限乙份材料 (無法再做其他抵用)</li>
+                        <li class="text-primary fw-bold">預約講師指導體驗課程</li>
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 個人/志工申請項目 -->
+            <div class="mb-4" id="secApplyType">
+              <label class="form-label h5">申請項目 <span class="required-star">*</span></label>
+              <div class="d-flex gap-4 mt-2">
+                <div class="form-check" id="divRadioCourse">
+                  <input class="form-check-input" type="radio" name="applyType" id="typeCourse" value="體驗課程" required>
+                  <label class="form-check-label fw-bold" for="typeCourse">體驗課程</label>
+                </div>
+                <div class="form-check" id="divRadioEquip">
+                  <input class="form-check-input" type="radio" name="applyType" id="typeEquip" value="設備使用" required>
+                  <label class="form-check-label fw-bold" for="typeEquip">設備使用</label>
+                </div>
+              </div>
+            </div>
+
+            <!-- 體驗課程 -->
+            <div id="secCourse" class="hidden mb-4 p-4 shadow-sm bg-white rounded border">
+              <label class="form-label fw-bold text-primary">選擇體驗課程 (必填) <span class="required-star">*</span></label>
+              <select class="form-select" id="courseSelect" name="courseDetail"><option value="" disabled selected>請選擇體驗課程...</option></select>
+              <div class="error-msg" id="courseError"></div>
+            </div>
+
+            <!-- 設備使用 -->
+            <div id="secEquip" class="hidden mb-4 p-4 shadow-sm bg-white rounded border">
+              <div id="equipWarning" class="fee-warning-strong d-flex align-items-start p-3 mb-3 hidden">
+                <i class="bi bi-exclamation-triangle-fill me-2 fs-3 text-danger"></i>
+                <div>
+                  <strong class="fs-6">計費提醒（請務必確認）：</strong><br>
+                  只要預約第 2 台設備，當日<strong>無論實際有無操作使用，現場皆會以「2 台設備」計費</strong>；若不確定是否需要，請取消勾選。
+                </div>
+              </div>
+
+              <div id="laserNoiseAlert" class="alert alert-warning d-flex align-items-center mb-3 hidden">
+                <i class="bi bi-volume-up-fill me-2 fs-4"></i>
+                <div><strong>環境提示：</strong>該時段已有雷雕機使用，會有很大的噪音以及味道，如不介意再申請，並請自備耳塞及口罩。</div>
+              </div>
+
+              <label class="form-label fw-bold text-primary">申請設備 1 (必填) <span class="required-star">*</span></label>
+              <select class="form-select mb-2" id="equipSelect1" name="equipDetail1"><option value="" disabled selected>請選擇設備 1...</option></select>
+              <div class="small text-muted mb-3" id="specDisplay"></div>
+
+              <div class="form-check mb-2">
+                <input class="form-check-input" type="checkbox" id="chkDevice2">
+                <label class="form-check-label fw-bold" for="chkDevice2">需要第二台設備 <span class="text-danger small">（勾選後無論有無使用皆以 2 台計費）</span></label>
+              </div>
+              <div id="divDevice2" class="hidden mb-3 p-3 rounded" style="background:#fff8e1; border:1px solid #ffb74d;">
+                <label class="form-label small fw-bold text-danger">選擇第二台設備 <span class="required-star">*</span></label>
+                <select class="form-select" id="equipSelect2" name="equipDetail2"><option value="" disabled selected>選擇第二台設備...</option></select>
+                <div id="specDisplay2" class="mt-2"></div>
+                <div class="form-check mt-3 p-2 ps-4 rounded bg-white border border-danger">
+                  <input class="form-check-input" type="checkbox" id="chkDevice2FeeConfirm">
+                  <label class="form-check-label small fw-bold text-danger" for="chkDevice2FeeConfirm">
+                    我已知悉並同意：無論當日實際有無使用第 2 台設備，皆須以 2 台設備計費。
+                  </label>
+                </div>
+              </div>
+
+              <div id="divVolunteerNeed">
+                <label class="form-label fw-bold mt-2">志工指導需求</label>
+                <select class="form-select" name="needVolunteer" id="needVolunteerSelect">
+                  <option value="不需要幫忙">我會自己操作，不需要幫忙</option>
+                  <option value="需志工協助">我會自己操作，但仍需協助</option>
+                  <option value="需要幫忙">我不會操作設備，需要志工老師指導操作</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- 月曆 -->
+            <div class="calendar-container">
+              <div class="calendar-header">
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="btnPrevMonth"><i class="bi bi-chevron-left"></i> 上個月</button>
+                <h5 class="m-0 fw-bold" id="calendarMonthTitle"></h5>
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="btnNextMonth">下個月 <i class="bi bi-chevron-right"></i></button>
+              </div>
+              <div class="calendar-grid">
+                <div class="calendar-day-header text-danger">日</div>
+                <div class="calendar-day-header">一</div>
+                <div class="calendar-day-header">二</div>
+                <div class="calendar-day-header">三</div>
+                <div class="calendar-day-header">四</div>
+                <div class="calendar-day-header">五</div>
+                <div class="calendar-day-header text-primary">六</div>
+              </div>
+              <div class="calendar-grid mt-1" id="calendarGridBody"></div>
+            </div>
+
+            <!-- 順風車資訊 -->
+            <div id="piggybackBoard" class="alert alert-info mb-4 hidden border-info">
+              <div class="fw-bold text-primary mb-1"><i class="bi bi-rocket-takeoff-fill me-1"></i> 當日創客課程 / 搭順風車資訊：</div>
+              <div id="piggybackContent" class="small text-dark"></div>
+            </div>
+
+            <!-- 志工夥伴 -->
+            <div id="secVolunteerPartners" class="p-4 mb-4 rounded border bg-white hidden">
+              <label class="form-label h6 text-primary"><i class="bi bi-people-fill"></i> 一同使用夥伴 (志工) (可複選)</label>
+              <div class="small text-muted mb-2">請勾選當日一同使用創客空間之志工夥伴：</div>
+              <div id="volunteerPartnerList" class="d-flex flex-wrap gap-2"></div>
+            </div>
+
+            <div class="card p-4 mb-4 border-0 shadow-sm" style="background-color: #fff;">
+              <div class="mb-3">
+                <label class="form-label">已選預約日期 (請點選上方月曆)</label>
+                <input type="text" class="form-control bg-light" id="reserveDate" name="reserveDate" required readonly style="pointer-events: none;" placeholder="請點選上方月曆格子選擇日期">
+              </div>
+
+              <!-- 個人/志工時段 -->
+              <div id="secIndividualTimeSlot" class="mb-3">
+                <label class="form-label">預約時間 (開始與結束) <span class="required-star">*</span></label>
+                <div class="row g-2">
+                  <div class="col-6">
+                    <label class="form-label small text-muted">開始時間</label>
+                    <select class="form-select" id="startTimeSelect" required><option value="" disabled selected>請選擇...</option></select>
+                  </div>
+                  <div class="col-6">
+                    <label class="form-label small text-muted">結束時間</label>
+                    <select class="form-select" id="endTimeSelect" required><option value="" disabled selected>請選擇...</option></select>
+                  </div>
+                </div>
+                <input type="hidden" name="reserveTime" id="reserveTime">
+                <div class="form-text text-muted mt-2" id="timeSlotHint">註：12:00-14:00 中午休館未開放，跨上下午預約將自動拆為「上午」「下午」兩筆分別媒合志工。</div>
+              </div>
+
+              <!-- 跨上下午偏好單選區 -->
+              <div id="secCrossSlotPref" class="hidden mt-2 mb-3 p-3 rounded border border-primary" style="background:#e3f2fd;">
+                <div class="fw-bold text-primary mb-2">
+                  <i class="bi bi-diagram-2-fill"></i> 您選擇了跨上午與下午的時段（將拆分為 2 筆預約，佔用 2 個額度）
+                </div>
+                <div id="crossSlotQuotaWarn" class="alert alert-danger py-2 small mb-2 hidden"></div>
+                <div class="small text-dark mb-2">因值班志工可能僅能支援上午或下午，請選擇您的媒合偏好：</div>
+                <div class="form-check mb-2">
+                  <input class="form-check-input" type="radio" name="crossSlotPref" id="crossSplitOk" value="允許拆單" checked>
+                  <label class="form-check-label fw-bold" for="crossSplitOk">
+                    可接受部分時段核准：若僅上午或下午其中一個時段媒合到志工，仍願意依核准之時段前來。
+                  </label>
+                </div>
+                <div class="form-check">
+                  <input class="form-check-input" type="radio" name="crossSlotPref" id="crossFullOnly" value="須全日通過">
+                  <label class="form-check-label fw-bold" for="crossFullOnly">
+                    僅接受全日核准：須上午與下午時段皆媒合到志工才前來；若僅通過其中半日，請取消整筆預約。
+                  </label>
+                </div>
+              </div>
+
+              <!-- 團體時段 -->
+              <div id="secGroupTimeSlot" class="mb-3 hidden">
+                <label class="form-label">團體預約時段 <span class="required-star">*</span></label>
+                <select class="form-select" id="groupTimeSelect"></select>
+                <div id="groupFullDayAlert" class="alert alert-warning mt-2 hidden">
+                  <i class="bi bi-info-circle-fill me-1"></i> <strong>全日使用提醒：</strong>12:00-14:00 教室關閉休館，費用金額為每人 600 元。
+                </div>
+              </div>
+
+              <!-- 備案 -->
+              <div id="secBackupDates" class="mt-3">
+                <div id="secIndividualBackup">
+                  <div class="p-3 mb-2 rounded bg-light border">
+                    <label class="form-label small text-muted fw-bold">備案日期 1 與時段</label>
+                    <div class="row g-2">
+                      <div class="col-md-4"><input type="date" class="form-control form-control-sm check-date-rule" name="backupDate1" id="backupDate1" onkeydown="return false" onclick="this.showPicker && this.showPicker()"></div>
+                      <div class="col-md-4"><select class="form-select form-select-sm" id="b1Start"><option value="">備案1 開始時間...</option></select></div>
+                      <div class="col-md-4"><select class="form-select form-select-sm" id="b1End"><option value="">備案1 結束時間...</option></select></div>
+                    </div>
+                  </div>
+                  <div class="p-3 rounded bg-light border">
+                    <label class="form-label small text-muted fw-bold">備案日期 2 與時段</label>
+                    <div class="row g-2">
+                      <div class="col-md-4"><input type="date" class="form-control form-control-sm check-date-rule" name="backupDate2" id="backupDate2" onkeydown="return false" onclick="this.showPicker && this.showPicker()"></div>
+                      <div class="col-md-4"><select class="form-select form-select-sm" id="b2Start"><option value="">備案2 開始時間...</option></select></div>
+                      <div class="col-md-4"><select class="form-select form-select-sm" id="b2End"><option value="">備案2 結束時間...</option></select></div>
+                    </div>
+                  </div>
+                </div>
+                <div id="secGroupBackup" class="hidden">
+                  <div class="p-3 mb-2 rounded bg-light border">
+                    <label class="form-label small text-muted fw-bold">團體備案日期 1 與時段</label>
+                    <div class="row g-2">
+                      <div class="col-md-6"><input type="date" class="form-control form-control-sm check-date-rule" id="gBackupDate1" onkeydown="return false" onclick="this.showPicker && this.showPicker()"></div>
+                      <div class="col-md-6"><select class="form-select form-select-sm" id="gBackupTime1"></select></div>
+                    </div>
+                  </div>
+                  <div class="p-3 rounded bg-light border">
+                    <label class="form-label small text-muted fw-bold">團體備案日期 2 與時段</label>
+                    <div class="row g-2">
+                      <div class="col-md-6"><input type="date" class="form-control form-control-sm check-date-rule" id="gBackupDate2" onkeydown="return false" onclick="this.showPicker && this.showPicker()"></div>
+                      <div class="col-md-6"><select class="form-select form-select-sm" id="gBackupTime2"></select></div>
+                    </div>
+                  </div>
+                </div>
+                <input type="hidden" name="backupTime1" id="backupTime1">
+                <input type="hidden" name="backupTime2" id="backupTime2">
+              </div>
+            </div>
+
+            <!-- 作品與耗材 -->
+            <div id="secDetails" class="hidden">
+              <div class="mb-3" id="secProjectDesc">
+                <label class="form-label">作品描述 <span class="required-star">*</span></label>
+                <textarea class="form-control" name="projectDesc" id="projectDescInput" rows="2" placeholder="例如：雷雕鑰匙圈..."></textarea>
+              </div>
+              <div class="mb-3" id="secConsumables">
+                <label class="form-label">購買耗材? <span class="required-star">*</span></label>
+                <div class="form-check"><input class="form-check-input" type="radio" name="buyConsumables" id="buyNo" value="否" checked><label class="form-check-label" for="buyNo">否</label></div>
+                <div class="form-check"><input class="form-check-input" type="radio" name="buyConsumables" id="buyYes" value="是"><label class="form-check-label" for="buyYes">是（您所選之耗材僅供參考，不予保留，請依現場庫存為準）</label></div>
+                <div id="consumableList" class="hidden mt-3 p-3 border rounded bg-light"></div>
+                <div id="consumableSubtotal" class="hidden mt-2 text-end fw-bold text-primary"></div>
+              </div>
+            </div>
+
+            <div class="d-flex justify-content-center gap-3 mt-4">
+              <button type="button" class="btn btn-outline-secondary" id="btnBackToPhase1">上一步</button>
+              <button type="button" class="btn btn-primary" id="btnToPhase3">下一步 <i class="bi bi-arrow-right"></i></button>
+            </div>
+          </div>
+
+          <!-- Phase 3: 摘要確認與條款同意 -->
+          <div id="phase3" class="hidden">
+            <h4 class="section-header">預約確認與條款同意</h4>
+
+            <div class="card p-4 mb-3 border border-primary bg-white shadow-sm" id="summaryCard">
+              <h6 class="fw-bold text-primary mb-2"><i class="bi bi-clipboard-check"></i> 本次預約內容摘要</h6>
+              <div id="summaryContent" class="small"></div>
+            </div>
+
+            <div class="card p-4 mb-3 border-0 bg-white shadow-sm">
+              <label class="fw-bold mb-2">1. 使用須知同意書</label>
+              <div class="notice-box" style="background-color: var(--maker-cream); border: 1px solid #d7ccc8; height: 190px; overflow-y: auto;">
+                <ol class="mb-0">
+                  <li>請自行留意智慧財產權相關法規，請勿侵犯他人之著作與版權。</li>
+                  <li>請於規定天數前填表單預約（個人 3~7 天前；團體 14 天前）。</li>
+                  <li>每人最多同時預約 4 個時段（含審核中、媒合中與尚未執行之已通過預約）。</li>
+                  <li>空間可能有其他人同時使用。每個時段最多收納 5 組申請。僅限名冊中的人進場。</li>
+                  <li>團體租用會以 EMAIL 確認申請內容，請務必留意 EMAIL 信件。如聯絡不上，則於 2 日後直接取消。</li>
+                  <li>如欲取消，請於使用日前 3 天前至【進度查詢】取消（團體請於 5 日前主動告知）。</li>
+                  <li>遲到 15 分鐘或無故未到者，將停止預約 60 天。團體違規者全體成員停權 1 年。</li>
+                  <li>使用設備須遵守規範，損壞須照價賠償。設備運轉時使用者須全程在場。</li>
+                  <li>創客空間備有空氣淨清機運轉會有噪音，雷射雕刻時仍會有些許煙霧，請自備口罩及耳塞。</li>
+                </ol>
+              </div>
+              <div class="form-check mt-3"><input class="form-check-input" type="radio" name="agreeRules" value="同意" required id="ruleY"><label class="form-check-label" for="ruleY">本人已詳閱，並同意遵守使用規定與須知</label></div>
+              <div class="form-check"><input class="form-check-input" type="radio" name="agreeRules" value="不同意" id="ruleN"><label class="form-check-label" for="ruleN">不同意，並撤銷申請</label></div>
+            </div>
+
+            <div class="card p-4 mb-4 border-0 bg-white shadow-sm">
+              <label class="fw-bold mb-2">2. 智慧財產權須知</label>
+              <div class="alert alert-warning small mb-2">原則上，如非自己原創的作品，做任何的改作、二創、重製、製作成成品等，皆須取得作者授權。請自行留意智慧財產權相關法規，如有違反需自負法律責任。</div>
+              <div class="form-check"><input class="form-check-input" type="radio" name="agreeIP" value="同意" required id="ipY"><label class="form-check-label" for="ipY">本人已詳閱，並同意遵守相關法規</label></div>
+              <div class="form-check"><input class="form-check-input" type="radio" name="agreeIP" value="不同意" id="ipN"><label class="form-check-label" for="ipN">不同意，並撤銷申請</label></div>
+            </div>
+
+            <div class="d-flex justify-content-center gap-3 mt-4">
+              <button type="button" class="btn btn-outline-secondary" id="btnBackToPhase2">上一步</button>
+              <button type="submit" class="btn btn-success btn-lg" id="btnSubmit">送出申請 <i class="bi bi-check-lg"></i></button>
+            </div>
+          </div>
+        </form>
+
+        <div id="successScreen" class="hidden text-center py-5">
+          <div class="mb-4 text-success"><i class="bi bi-check-circle-fill" style="font-size: 5rem;"></i></div>
+          <h2 class="fw-bold text-success mb-3">申請已成功送出！</h2>
+          <p class="fs-5">審核結果將於 <strong id="replyDateDisplay" style="color: var(--maker-green); font-size: 22px;"></strong> 前 Email 至您的信箱。</p>
+          <div class="card bg-white d-inline-block px-5 py-4 my-4 shadow-sm" style="border: 2px dashed #ccc;">
+            <h6 class="text-muted text-uppercase">您的預約編號</h6>
+            <div id="resIdDisplay" class="fw-bold text-primary mb-0">---</div>
+            <div id="groupIdSuccessInfo" class="small text-muted mt-2 hidden"></div>
+          </div>
+          <p class="text-danger fw-bold"><i class="bi bi-camera"></i> 請務必截圖或記下您的預約編號！</p>
+          <div class="mt-4 gap-3 d-flex justify-content-center flex-wrap">
+            <button type="button" class="btn btn-outline-primary" id="btnGoSearch">前往查詢進度</button>
+            <button type="button" class="btn btn-secondary" id="btnApplyOther">申請其他時段</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 進度查詢 -->
+      <div class="tab-pane fade" id="pills-search" role="tabpanel">
+        <div class="row justify-content-center mt-4">
+          <div class="col-md-9">
+            <div class="card p-4 p-md-5 border-0 shadow-sm bg-white">
+              <h3 class="mb-4 fw-bold text-center">預約進度查詢</h3>
+              <div class="input-group mb-4">
+                <input type="text" class="form-control form-control-lg" id="searchIdInput" placeholder="請輸入預約編號">
+                <button class="btn btn-primary btn-lg" type="button" id="btnSearch">查詢</button>
+              </div>
+              <div id="searchResult"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 空間使用狀況 -->
+      <div class="tab-pane fade" id="pills-status" role="tabpanel">
+        <div class="row justify-content-center mt-4">
+          <div class="col-md-11">
+            <div class="card p-3 p-md-4 border-0 shadow-sm bg-white">
+              <h3 class="mb-4 fw-bold text-center text-primary"><i class="bi bi-calendar2-week"></i> 空間使用狀況</h3>
+              <div class="calendar-header mb-3">
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="btnPrevStatusMonth"><i class="bi bi-chevron-left"></i> 上個月</button>
+                <h5 id="statusMonthTitle" class="m-0 fw-bold"></h5>
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="btnNextStatusMonth">下個月 <i class="bi bi-chevron-right"></i></button>
+              </div>
+              <div class="calendar-container shadow-none border">
+                <div class="calendar-grid">
+                  <div class="calendar-day-header text-danger">日</div>
+                  <div class="calendar-day-header">一</div>
+                  <div class="calendar-day-header">二</div>
+                  <div class="calendar-day-header">三</div>
+                  <div class="calendar-day-header">四</div>
+                  <div class="calendar-day-header">五</div>
+                  <div class="calendar-day-header text-danger">六</div>
+                </div>
+                <div class="calendar-grid mt-2" id="statusGridBody"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+// 部署至 GitHub Pages 時，請填入 GAS Web App 的 /exec 網址；
+// 若直接放在 GAS 專案內（HtmlService），保持空白即可自動使用 google.script.run。
+const GAS_API_URL = '';
+
+function callBackend(action, payload) {
+  if (typeof google !== 'undefined' && google.script && google.script.run && !GAS_API_URL) {
+    return new Promise((resolve, reject) => {
+      const runner = google.script.run
+        .withSuccessHandler(resolve)
+        .withFailureHandler(reject);
+      switch (action) {
+        case 'getFormConfig': runner.getFormConfig(); break;
+        case 'checkUserEligibility': runner.checkUserEligibility(payload.id, payload.email, payload.userName, payload.isGroupMode); break;
+        case 'checkCourseLimit': runner.checkCourseLimit(payload.id, payload.courseName); break;
+        case 'submitForm': runner.submitForm(payload.formData); break;
+        case 'searchReservation': runner.searchReservation(payload.resId); break;
+        case 'cancelReservation': runner.cancelReservation(payload.resId, payload.rowId); break;
+        default: reject(new Error('未知的 API action: ' + action));
+      }
+    });
+  }
+  const url = GAS_API_URL.trim();
+  if (!url) return Promise.reject(new Error('尚未設定 GAS_API_URL'));
+  return fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action, payload: payload || {} })
+  }).then(r => {
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return r.json();
+  });
+}
+
+let formConfig = {};
+let currentMode = 'individual';
+let isVolunteerUser = false;
+let userRemainingQuota = 4;
+let calendarCurrentDate = new Date();
+let statusCurrentDate = new Date();
+statusCurrentDate.setDate(1);
+let currentStep = 1;
+let lastSubmittedResId = '';
+
+function escHtml(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function getEquipMeta(eqName) {
+  if (formConfig.equipmentMeta && formConfig.equipmentMeta[eqName]) {
+    return formConfig.equipmentMeta[eqName];
+  }
+  const fallback = ['雷射雕刻機', '熱轉印機', '皮革區'].includes(eqName) ? 1 : 99;
+  return { name: eqName, spec: (formConfig.specs && formConfig.specs[eqName]) || '無特殊規格說明', totalQty: fallback, availQty: fallback, isOpen: true, statusText: '開放' };
+}
+
+function isCrossAfternoon(timeStr) {
+  const m = String(timeStr || '').match(/(\d{1,2}):\d{2}\s*[-~～]\s*(\d{1,2}):\d{2}/);
+  if (!m) return false;
+  return parseInt(m[1], 10) < 12 && parseInt(m[2], 10) > 12;
+}
+
+window.onload = function() {
+  callBackend('getFormConfig', {})
+    .then(initConfig)
+    .catch(err => alert('載入系統設定失敗：' + (err.message || err)));
+
+  initGroupRosterUI();
+
+  document.getElementById('btnPrevStatusMonth').onclick = () => { statusCurrentDate.setMonth(statusCurrentDate.getMonth() - 1); renderStatusCalendar(); };
+  document.getElementById('btnNextStatusMonth').onclick = () => { statusCurrentDate.setMonth(statusCurrentDate.getMonth() + 1); renderStatusCalendar(); };
+
+  document.getElementsByName('applyType').forEach(r => r.addEventListener('change', updateApplyTypeUI));
+  document.getElementsByName('buyConsumables').forEach(r => r.addEventListener('change', toggleConsumablesUI));
+
+  document.getElementById('startTimeSelect').addEventListener('change', updateEndTimeOptions);
+  document.getElementById('endTimeSelect').addEventListener('change', function() {
+    syncReserveTimeValue();
+    updateCrossSlotUI();
+    checkLaserNoiseAlert();
+  });
+
+  document.getElementById('b1Start').addEventListener('change', () => updateBackupEndOptions('b1Start', 'b1End', 'backupTime1'));
+  document.getElementById('b1End').addEventListener('change', () => syncBackupTimeValue('b1Start', 'b1End', 'backupTime1'));
+  document.getElementById('b2Start').addEventListener('change', () => updateBackupEndOptions('b2Start', 'b2End', 'backupTime2'));
+  document.getElementById('b2End').addEventListener('change', () => syncBackupTimeValue('b2Start', 'b2End', 'backupTime2'));
+
+  document.getElementById('gBackupTime1').addEventListener('change', function() { document.getElementById('backupTime1').value = this.value; });
+  document.getElementById('gBackupTime2').addEventListener('change', function() { document.getElementById('backupTime2').value = this.value; });
+
+  document.getElementById('groupTimeSelect').addEventListener('change', function() {
+    const val = this.value;
+    document.getElementById('reserveTime').value = val;
+    document.getElementById('groupFullDayAlert').classList.toggle('hidden', !(currentMode === 'group' && val === '09:00-17:00'));
+    checkLaserNoiseAlert();
+  });
+
+  document.getElementById('chkDevice2').addEventListener('change', function() {
+    const show = this.checked;
+    document.getElementById('divDevice2').classList.toggle('hidden', !show);
+    document.getElementById('equipWarning').classList.toggle('hidden', !show);
+    if (!show) {
+      document.getElementById('equipSelect2').value = '';
+      document.getElementById('specDisplay2').innerHTML = '';
+      document.getElementById('chkDevice2FeeConfirm').checked = false;
+    } else {
+      updateEquipSelect2Options();
+    }
+    clearDateAndTime();
+  });
+
+  document.getElementById('btnGoSearch').onclick = function() {
+    switchTabNav('search');
+    if (lastSubmittedResId) {
+      document.getElementById('searchIdInput').value = lastSubmittedResId;
+      document.getElementById('btnSearch').click();
+    }
+  };
+  document.getElementById('btnApplyOther').onclick = resetFormState;
+};
+
+function switchTabNav(tabType) {
+  if (currentStep > 1 && document.getElementById('successScreen').classList.contains('hidden')) {
+    if (!confirm('切換標籤將會遺失目前填寫的資料，確定要放棄填寫嗎？')) return;
+    resetFormState();
+  } else if (!document.getElementById('successScreen').classList.contains('hidden')) {
+    resetFormState();
+  } else if (tabType !== currentMode && tabType !== 'search' && tabType !== 'status') {
+    resetFormState();
+  }
+
+  const btnBooking = document.getElementById('pills-booking-tab');
+  const btnGroup = document.getElementById('pills-group-tab');
+  const btnSearch = document.getElementById('pills-search-tab');
+  const btnStatus = document.getElementById('pills-status-tab');
+  const paneBooking = document.getElementById('pills-booking');
+  const paneSearch = document.getElementById('pills-search');
+  const paneStatus = document.getElementById('pills-status');
+
+  [btnBooking, btnGroup, btnSearch, btnStatus].forEach(b => b.classList.remove('active'));
+  [paneBooking, paneSearch, paneStatus].forEach(p => p.classList.remove('show', 'active'));
+
+  if (tabType === 'search') {
+    btnSearch.classList.add('active');
+    paneSearch.classList.add('show', 'active');
+  } else if (tabType === 'status') {
+    btnStatus.classList.add('active');
+    paneStatus.classList.add('show', 'active');
+    renderStatusCalendar();
+  } else {
+    btnBooking.classList.toggle('active', tabType === 'individual');
+    btnGroup.classList.toggle('active', tabType === 'group');
+    paneBooking.classList.add('show', 'active');
+    setBookingMode(tabType);
+  }
+}
+
+function resetFormState() {
+  document.getElementById('bookingForm').reset();
+  document.getElementById('bookingForm').classList.remove('hidden');
+  document.getElementById('progressBar').classList.remove('hidden');
+  document.getElementById('successScreen').classList.add('hidden');
+  document.getElementById('phase3').classList.add('hidden');
+  document.getElementById('phase2').classList.add('hidden');
+  document.getElementById('phase1').classList.remove('hidden');
+  document.getElementById('divDevice2').classList.add('hidden');
+  document.getElementById('equipWarning').classList.add('hidden');
+  document.getElementById('secCrossSlotPref').classList.add('hidden');
+  document.getElementById('consumableList').classList.add('hidden');
+  document.getElementById('consumableSubtotal').classList.add('hidden');
+  isVolunteerUser = false;
+  userRemainingQuota = formConfig.maxActiveSlots || 4;
+  updateStep(1);
+  window.scrollTo(0, 0);
+}
+
+/* --- 耗材 UI：不隱藏無庫存 + 防超輸入 + 警語 + 小計 --- */
+function toggleConsumablesUI() {
+  const isYes = document.getElementById('buyYes').checked;
+  const container = document.getElementById('consumableList');
+  const subtotal = document.getElementById('consumableSubtotal');
+  if (isYes) {
+    container.classList.remove('hidden');
+    subtotal.classList.remove('hidden');
+    renderConsumableItems();
+  } else {
+    container.classList.add('hidden');
+    subtotal.classList.add('hidden');
+  }
+}
+
+function updateConsumableSubtotal() {
+  let total = 0;
+  document.querySelectorAll('.consumable-chk').forEach((chk, idx) => {
+    if (!chk.checked) return;
+    const item = formConfig.consumables[idx];
+    const qty = parseInt(document.getElementById(`con_qty_${idx}`).value, 10) || 0;
+    if (item) total += (Number(item.price) || 0) * qty;
+  });
+  const el = document.getElementById('consumableSubtotal');
+  if (el) el.innerText = total > 0 ? `預估耗材金額參考：NT$ ${total.toLocaleString()}（以現場實際購買為準）` : '尚未勾選耗材';
+}
+
+function renderConsumableItems() {
+  const container = document.getElementById('consumableList');
+  container.innerHTML = `
+    <div class="alert alert-warning py-2 px-3 small mb-2 border-warning">
+      <i class="bi bi-exclamation-circle-fill"></i> <strong>提醒：</strong>您所選之耗材<strong>僅供參考，不予保留</strong>，實際品項與數量請依現場庫存為準。
+    </div>`;
+
+  if (!formConfig.consumables || formConfig.consumables.length === 0) {
+    container.insertAdjacentHTML('beforeend', '<div class="text-muted small">目前尚無開放銷售之耗材</div>');
+    updateConsumableSubtotal();
+    return;
+  }
+
+  formConfig.consumables.forEach((item, idx) => {
+    const isOut = item.stock <= 0;
+    const isOver10k = item.stock > 10000;
+
+    let stockBadge = '';
+    if (isOut) stockBadge = '<span class="badge bg-secondary rounded-pill px-2">無庫存</span>';
+    else if (isOver10k) stockBadge = '<span class="badge bg-info text-dark rounded-pill px-2">依現場庫存為準</span>';
+    else stockBadge = `<span class="badge bg-success rounded-pill px-2">庫存: ${item.stock}</span>`;
+
+    const maxAttr = (!isOut && !isOver10k) ? `max="${item.stock}"` : '';
+
+    const html = `
+      <div class="form-check py-2 border-bottom" style="border-color: #eee !important;">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <input class="form-check-input consumable-chk mt-0" type="checkbox" id="con_chk_${idx}" value="${escHtml(item.name)}" ${isOut ? 'disabled' : ''}>
+          <label class="form-check-label mb-0 ${isOut ? 'text-muted text-decoration-line-through' : 'text-dark'}" for="con_chk_${idx}">
+            ${escHtml(item.name)} <span class="text-danger fw-bold">($${item.price})</span>
+          </label>
+          ${stockBadge}
+        </div>
+        ${item.note ? `<div class="text-muted small mt-1 ms-4"><i class="bi bi-info-circle"></i> ${escHtml(item.note)}</div>` : ''}
+        <div class="mt-2 ms-4 d-flex align-items-center gap-2 flex-wrap">
+          <input type="number" class="form-control form-control-sm consumable-qty text-center" id="con_qty_${idx}" min="1" ${maxAttr} value="" placeholder="數量" disabled style="width: 90px;">
+          <span class="small text-danger hidden" id="con_err_${idx}"></span>
+        </div>
+      </div>`;
+    container.insertAdjacentHTML('beforeend', html);
+
+    if (!isOut) {
+      const chkEl = document.getElementById(`con_chk_${idx}`);
+      const qtyInput = document.getElementById(`con_qty_${idx}`);
+      const errEl = document.getElementById(`con_err_${idx}`);
+
+      chkEl.addEventListener('change', function() {
+        qtyInput.disabled = !this.checked;
+        if (this.checked) {
+          qtyInput.value = 1;
+        } else {
+          qtyInput.value = '';
+          errEl.classList.add('hidden');
+        }
+        updateConsumableSubtotal();
+      });
+
+      const clampQty = () => {
+        if (!chkEl.checked) return;
+        let v = parseInt(qtyInput.value, 10);
+        if (isNaN(v) || v < 1) {
+          errEl.textContent = '數量至少為 1';
+          errEl.classList.remove('hidden');
+          if (!isNaN(v)) qtyInput.value = 1;
+        } else if (!isOver10k && v > item.stock) {
+          qtyInput.value = item.stock;
+          errEl.textContent = `不可超過目前庫存上限（${item.stock}）`;
+          errEl.classList.remove('hidden');
+        } else {
+          errEl.classList.add('hidden');
+        }
+        updateConsumableSubtotal();
+      };
+      qtyInput.addEventListener('input', clampQty);
+      qtyInput.addEventListener('change', clampQty);
+    }
+  });
+  updateConsumableSubtotal();
+}
+
+function getSelectedConsumableDetails() {
+  const details = [];
+  document.querySelectorAll('.consumable-chk').forEach((chk, idx) => {
+    if (!chk.checked) return;
+    const item = formConfig.consumables[idx];
+    let qty = parseInt(document.getElementById(`con_qty_${idx}`).value, 10) || 1;
+    if (item && item.stock <= 10000 && qty > item.stock) qty = item.stock;
+    if (qty < 1) qty = 1;
+    details.push({ name: chk.value, qty });
+  });
+  return details;
+}
+
+function updateApplyTypeUI() {
+  const selectedType = document.querySelector('input[name="applyType"]:checked')?.value;
+  const secCourse = document.getElementById('secCourse');
+  const secEquip = document.getElementById('secEquip');
+  const secDetails = document.getElementById('secDetails');
+  const secProjectDesc = document.getElementById('secProjectDesc');
+  const secConsumables = document.getElementById('secConsumables');
+  const pDescInput = document.getElementById('projectDescInput');
+
+  if (selectedType === '體驗課程') {
+    secCourse.classList.remove('hidden');
+    secEquip.classList.add('hidden');
+    secDetails.classList.remove('hidden');
+    secProjectDesc.classList.add('hidden');
+    secConsumables.classList.add('hidden');
+    if (pDescInput) pDescInput.required = false;
+  } else if (selectedType === '設備使用') {
+    secCourse.classList.add('hidden');
+    secEquip.classList.remove('hidden');
+    secDetails.classList.remove('hidden');
+    secProjectDesc.classList.remove('hidden');
+    secConsumables.classList.remove('hidden');
+    if (pDescInput) pDescInput.required = true;
+  }
+  clearDateAndTime();
+}
+
+function populateStartTimeOptions() {
+  const startSelect = document.getElementById('startTimeSelect');
+  const b1Select = document.getElementById('b1Start');
+  const b2Select = document.getElementById('b2Start');
+  startSelect.innerHTML = '<option value="" disabled selected>請選擇...</option>';
+  b1Select.innerHTML = '<option value="">備案1 開始時間...</option>';
+  b2Select.innerHTML = '<option value="">備案2 開始時間...</option>';
+  const hours = isVolunteerUser ? [9, 10, 11, 12, 13, 14, 15, 16] : [9, 10, 11, 14, 15, 16];
+  hours.forEach(h => {
+    const valStr = (h < 10 ? '0' : '') + h + ':00';
+    startSelect.add(new Option(valStr, valStr));
+    b1Select.add(new Option(valStr, valStr));
+    b2Select.add(new Option(valStr, valStr));
+  });
+}
+
+function updateEndTimeOptions() {
+  const startVal = document.getElementById('startTimeSelect').value;
+  const endSelect = document.getElementById('endTimeSelect');
+  endSelect.innerHTML = '<option value="" disabled selected>請選擇...</option>';
+  if (!startVal) {
+    syncReserveTimeValue();
+    updateCrossSlotUI();
+    updateEquipSelect1Options();
+    updateEquipSelect2Options();
+    return;
+  }
+
+  const startHour = parseInt(startVal.split(':')[0], 10);
+  const allEndTimes = isVolunteerUser ? [10, 11, 12, 13, 14, 15, 16, 17] : [10, 11, 12, 15, 16, 17];
+  const selectedDate = document.getElementById('reserveDate').value;
+  const dayCourses = formConfig.courseSchedule?.filter(c => c.date === selectedDate) || [];
+  const hasAMCourse = dayCourses.some(c => ['AM', 'FD', 'ALL'].includes(c.session));
+  const hasPMCourse = dayCourses.some(c => ['PM', 'FD', 'ALL'].includes(c.session));
+  const occ = formConfig.slotOccupancy?.[selectedDate];
+  let amUnavailable = hasAMCourse;
+  let pmUnavailable = hasPMCourse;
+
+  if (currentMode === 'individual') {
+    if (occ?.AM?.isGroupLocked || (occ?.AM?.count >= 5)) amUnavailable = true;
+    if (occ?.PM?.isGroupLocked || (occ?.PM?.count >= 5)) pmUnavailable = true;
+  } else {
+    if (occ?.AM?.isIndividualExist || occ?.AM?.isGroupLocked || (occ?.AM?.count >= 5)) amUnavailable = true;
+    if (occ?.PM?.isIndividualExist || occ?.PM?.isGroupLocked || (occ?.PM?.count >= 5)) pmUnavailable = true;
+  }
+
+  allEndTimes.forEach(h => {
+    if (h > startHour) {
+      if (!isVolunteerUser) {
+        if (amUnavailable && startHour < 12) return;
+        if (pmUnavailable && h > 12) return;
+      }
+      const timeStr = (h < 10 ? '0' : '') + h + ':00';
+      endSelect.add(new Option(timeStr, timeStr));
+    }
+  });
+  syncReserveTimeValue();
+  updateCrossSlotUI();
+  updateEquipSelect1Options();
+  updateEquipSelect2Options();
+}
+
+function syncReserveTimeValue() {
+  const start = document.getElementById('startTimeSelect').value;
+  const end = document.getElementById('endTimeSelect').value;
+  document.getElementById('reserveTime').value = (start && end) ? `${start}-${end}` : '';
+}
+
+function updateCrossSlotUI() {
+  const box = document.getElementById('secCrossSlotPref');
+  const warn = document.getElementById('crossSlotQuotaWarn');
+  const rTime = document.getElementById('reserveTime').value;
+  const show = (currentMode === 'individual' && !isVolunteerUser && isCrossAfternoon(rTime));
+  box.classList.toggle('hidden', !show);
+  if (show) {
+    if (userRemainingQuota < 2) {
+      warn.textContent = `⚠️ 您目前僅剩 ${userRemainingQuota} 個可預約額度，跨上下午預約需佔用 2 個額度，無法送出。`;
+      warn.classList.remove('hidden');
+    } else {
+      warn.classList.add('hidden');
+    }
+  }
+}
+
+function updateBackupEndOptions(startId, endId, hiddenId) {
+  const startVal = document.getElementById(startId).value;
+  const endSelect = document.getElementById(endId);
+  endSelect.innerHTML = '<option value="">結束時間...</option>';
+  if (!startVal) return;
+  const startHour = parseInt(startVal.split(':')[0], 10);
+  const allEndTimes = isVolunteerUser ? [10, 11, 12, 13, 14, 15, 16, 17] : [10, 11, 12, 15, 16, 17];
+  allEndTimes.forEach(h => {
+    if (h > startHour) endSelect.add(new Option((h < 10 ? '0' : '') + h + ':00', (h < 10 ? '0' : '') + h + ':00'));
+  });
+  syncBackupTimeValue(startId, endId, hiddenId);
+}
+
+function syncBackupTimeValue(startId, endId, hiddenId) {
+  const s = document.getElementById(startId).value;
+  const e = document.getElementById(endId).value;
+  const h = document.getElementById(hiddenId);
+  h.value = (s && e) ? `${s}-${e}` : '';
+  h.dispatchEvent(new Event('change'));
+}
+
+function setBookingMode(mode) {
+  currentMode = mode;
+  document.getElementById('pills-booking-tab').classList.toggle('active', mode === 'individual');
+  document.getElementById('pills-group-tab').classList.toggle('active', mode === 'group');
+  document.getElementById('individualNotice').classList.toggle('hidden', mode === 'group');
+  document.getElementById('groupNotice').classList.toggle('hidden', mode !== 'group');
+  document.getElementById('divIndividualCompanions').classList.toggle('hidden', mode === 'group');
+  document.getElementById('divGroupRoster').classList.toggle('hidden', mode !== 'group');
+  document.getElementById('secGroupMode').classList.toggle('hidden', mode !== 'group');
+  document.getElementById('secApplyType').classList.toggle('hidden', mode === 'group');
+  document.getElementById('secIndividualTimeSlot').classList.toggle('hidden', mode === 'group');
+  document.getElementById('secGroupTimeSlot').classList.toggle('hidden', mode !== 'group');
+  document.getElementById('secIndividualBackup').classList.toggle('hidden', mode === 'group');
+  document.getElementById('secGroupBackup').classList.toggle('hidden', mode !== 'group');
+
+  if (mode === 'group') {
+    document.getElementById('nameLabel').innerText = '團體聯絡人姓名';
+    document.getElementById('idLabel').innerText = '聯絡人身分證號';
+    updateGroupModeUI();
+  } else {
+    document.getElementById('nameLabel').innerText = '使用者姓名';
+    document.getElementById('idLabel').innerText = '身分證號 / 證號';
+    updateApplyTypeUI();
+  }
+  populateStartTimeOptions();
+  populateCourseOptions();
+  renderCalendarGrid();
+}
+
+function updateStep(step) {
+  currentStep = step;
+  document.getElementById('step1').classList.toggle('active', step >= 1);
+  document.getElementById('step2').classList.toggle('active', step >= 2);
+  document.getElementById('step3').classList.toggle('active', step >= 3);
+}
+
+function initGroupRosterUI() {
+  const container = document.getElementById('groupRosterList');
+  container.innerHTML = '';
+  for (let i = 1; i <= 8; i++) addRosterRow(i);
+  document.getElementById('btnAddRosterMember').onclick = function() {
+    const c = container.querySelectorAll('.roster-row').length;
+    if (c >= 15) { alert('團體人數上限最多 15 人'); return; }
+    addRosterRow(c + 1);
+  };
+}
+
+function addRosterRow(idx) {
+  document.getElementById('groupRosterList').insertAdjacentHTML('beforeend', `
+    <div class="row g-2 mb-2 roster-row" id="roster_row_${idx}">
+      <div class="col-1 text-center align-self-center fw-bold text-muted">${idx}</div>
+      <div class="col-5"><input type="text" class="form-control form-control-sm roster-name" placeholder="成員 ${idx} 姓名"></div>
+      <div class="col-5"><input type="text" class="form-control form-control-sm roster-id" placeholder="身分證號"></div>
+      <div class="col-1 text-center align-self-center">${idx > 8 ? `<button type="button" class="btn btn-sm btn-link text-danger p-0" onclick="removeRosterRow(${idx})"><i class="bi bi-trash"></i></button>` : ''}</div>
+    </div>`);
+}
+
+function removeRosterRow(idx) {
+  const el = document.getElementById(`roster_row_${idx}`);
+  if (el) el.remove();
+}
+
+function getGroupRosterString() {
+  const out = [];
+  document.querySelectorAll('.roster-row').forEach((r, i) => {
+    const name = r.querySelector('.roster-name')?.value.trim();
+    const id = r.querySelector('.roster-id')?.value.trim();
+    if (name && id) out.push(`${i + 1}:${name}(${id})`);
+  });
+  return out.join(', ');
+}
+
+function updateGroupModeUI() {
+  const selectedMode = document.querySelector('input[name="groupMode"]:checked')?.value || '自主設備使用';
+  const groupTimeSelect = document.getElementById('groupTimeSelect');
+  const gBackupTime1 = document.getElementById('gBackupTime1');
+  const gBackupTime2 = document.getElementById('gBackupTime2');
+  const pDescInput = document.getElementById('projectDescInput');
+  groupTimeSelect.innerHTML = '<option value="" disabled selected>請選擇時段...</option>';
+  gBackupTime1.innerHTML = '<option value="">同上時段 (備案1)...</option>';
+  gBackupTime2.innerHTML = '<option value="">同上時段 (備案2)...</option>';
+  const addOptions = (t, v) => {
+    groupTimeSelect.add(new Option(t, v));
+    gBackupTime1.add(new Option(t, v));
+    gBackupTime2.add(new Option(t, v));
+  };
+
+  if (selectedMode === '體驗課程') {
+    document.getElementById('secCourse').classList.remove('hidden');
+    document.getElementById('secEquip').classList.add('hidden');
+    document.getElementById('secDetails').classList.remove('hidden');
+    document.getElementById('secProjectDesc').classList.add('hidden');
+    document.getElementById('secConsumables').classList.add('hidden');
+    if (pDescInput) pDescInput.required = false;
+    addOptions('09:00-12:00 (上午 3小時)', '09:00-12:00');
+    addOptions('14:00-17:00 (下午 3小時)', '14:00-17:00');
+  } else {
+    document.getElementById('secCourse').classList.add('hidden');
+    document.getElementById('secEquip').classList.remove('hidden');
+    document.getElementById('secDetails').classList.remove('hidden');
+    document.getElementById('secProjectDesc').classList.remove('hidden');
+    document.getElementById('secConsumables').classList.remove('hidden');
+    if (pDescInput) pDescInput.required = true;
+    addOptions('09:00-12:00 (上午 3小時)', '09:00-12:00');
+    addOptions('14:00-17:00 (下午 3小時)', '14:00-17:00');
+    addOptions('09:00-17:00 (全日 6小時)', '09:00-17:00');
+    document.getElementById('needVolunteerSelect').innerHTML = `
+      <option value="不需要幫忙">我會自己操作，不需要幫忙</option>
+      <option value="需志工協助">會自行操作，仍需要協助</option>`;
+  }
+  populateCourseOptions();
+}
+
+document.getElementsByName('groupMode').forEach(r => r.addEventListener('change', updateGroupModeUI));
+
+function populateCourseOptions() {
+  const cSelect = document.getElementById('courseSelect');
+  cSelect.innerHTML = '<option value="" disabled selected>請選擇體驗課程...</option>';
+  (formConfig.courses || []).forEach(c => {
+    if (c && c.name && !c.name.startsWith('#') && c.name !== '#REF!') {
+      const label = (currentMode === 'group') ? c.name : (c.price > 0 ? `${c.name} ($${c.price})` : c.name);
+      cSelect.add(new Option(label, c.name));
+    }
+  });
+}
+
+function getTimeAffects(timeStr) {
+  if (!timeStr) return { isAM: false, isPM: false };
+  let isAM = timeStr.includes('09:00') || timeStr.includes('10:00') || timeStr.includes('11:00') || timeStr.includes('AM') || timeStr.includes('全日');
+  let isPM = timeStr.includes('14:00') || timeStr.includes('15:00') || timeStr.includes('16:00') || timeStr.includes('17:00') || timeStr.includes('PM') || timeStr.includes('全日');
+  if (!isAM && !isPM) isAM = true;
+  return { isAM, isPM };
+}
+
+function getRequestedEquipCounts() {
+  const counts = {};
+  const eq1 = document.getElementById('equipSelect1').value;
+  const eq2 = document.getElementById('chkDevice2').checked ? document.getElementById('equipSelect2').value : '';
+  if (eq1) counts[eq1] = (counts[eq1] || 0) + 1;
+  if (eq2) counts[eq2] = (counts[eq2] || 0) + 1;
+  return counts;
+}
+
+function updateEquipSelect1Options() {
+  const sel = document.getElementById('equipSelect1');
+  const currentVal = sel.value;
+  sel.innerHTML = '<option value="" disabled selected>請選擇設備 1...</option>';
+  (formConfig.equipments || []).forEach(e => {
+    if (!e || e.startsWith('#')) return;
+    const meta = getEquipMeta(e);
+    const label = !meta.isOpen ? `${e}（${meta.statusText}）` : (meta.qtyConfigured ? `${e}（可用 ${meta.availQty} 台）` : e);
+    const opt = new Option(label, e);
+    if (!meta.isOpen) opt.disabled = true;
+    sel.add(opt);
+  });
+  const ok = Array.from(sel.options).some(o => o.value === currentVal && !o.disabled);
+  sel.value = ok ? currentVal : '';
+}
+
+function updateEquipSelect2Options() {
+  const eq1 = document.getElementById('equipSelect1').value;
+  const sel = document.getElementById('equipSelect2');
+  const currentVal = sel.value;
+  sel.innerHTML = '<option value="" disabled selected>選擇第二台設備...</option>';
+  (formConfig.equipments || []).forEach(e => {
+    if (!e || e.startsWith('#')) return;
+    const meta = getEquipMeta(e);
+    if (!meta.isOpen) return;
+    // 若選了同設備，必須可用台數 >= 2
+    if (e === eq1 && meta.availQty < 2) return;
+    const label = meta.qtyConfigured ? `${e}（可用 ${meta.availQty} 台）` : e;
+    sel.add(new Option(label, e));
+  });
+  const ok = Array.from(sel.options).some(o => o.value === currentVal);
+  if (ok && currentVal) {
+    sel.value = currentVal;
+  } else {
+    sel.value = '';
+    updateSpecUI('equipSelect2', 'specDisplay2');
+  }
+}
+
+function checkLaserNoiseAlert() {
+  const dateVal = document.getElementById('reserveDate').value;
+  const rTime = document.getElementById('reserveTime').value;
+  const alertDiv = document.getElementById('laserNoiseAlert');
+  if (!dateVal || !rTime) { alertDiv.classList.add('hidden'); return; }
+  const occ = formConfig.slotOccupancy?.[dateVal];
+  const { isAM, isPM } = getTimeAffects(rTime);
+  const hit = (isAM && occ?.AM?.devices?.['雷射雕刻機'] > 0) || (isPM && occ?.PM?.devices?.['雷射雕刻機'] > 0);
+  alertDiv.classList.toggle('hidden', !hit);
+}
+
+function renderVolunteerPartnersList() {
+  const container = document.getElementById('volunteerPartnerList');
+  container.innerHTML = '';
+  if (!formConfig.volunteerList || formConfig.volunteerList.length === 0) {
+    container.innerHTML = '<span class="text-muted small">無其他志工名冊資料</span>';
+    return;
+  }
+  formConfig.volunteerList.forEach((vName, idx) => {
+    container.insertAdjacentHTML('beforeend', `
+      <div class="form-check form-check-inline">
+        <input class="form-check-input volunteer-partner-chk" type="checkbox" id="v_partner_${idx}" value="${escHtml(vName)}">
+        <label class="form-check-label" for="v_partner_${idx}">${escHtml(vName)}</label>
+      </div>`);
+  });
+}
+
+function getSelectedVolunteerPartnersString() {
+  return Array.from(document.querySelectorAll('.volunteer-partner-chk:checked')).map(c => c.value).join(', ');
+}
+
+function initConfig(config) {
+  formConfig = config || {};
+  userRemainingQuota = formConfig.maxActiveSlots || 4;
+  populateCourseOptions();
+  updateEquipSelect1Options();
+
+  document.getElementById('equipSelect1').addEventListener('change', function() {
+    updateSpecUI('equipSelect1', 'specDisplay');
+    updateEquipSelect2Options();
+    clearDateAndTime();
+  });
+  document.getElementById('equipSelect2').addEventListener('change', function() {
+    updateSpecUI('equipSelect2', 'specDisplay2');
+    clearDateAndTime();
+  });
+  document.getElementById('courseSelect').addEventListener('change', clearDateAndTime);
+
+  renderCalendarGrid();
+  renderStatusCalendar();
+  renderVolunteerPartnersList();
+}
+
+function clearDateAndTime() {
+  document.getElementById('reserveDate').value = '';
+  document.getElementById('reserveTime').value = '';
+  document.getElementById('startTimeSelect').value = '';
+  document.getElementById('endTimeSelect').innerHTML = '<option value="" disabled selected>請選擇...</option>';
+  document.getElementById('groupTimeSelect').value = '';
+  document.getElementById('piggybackBoard').classList.add('hidden');
+  document.getElementById('secCrossSlotPref').classList.add('hidden');
+  checkLaserNoiseAlert();
+  renderCalendarGrid();
+}
+
+function updateSpecUI(selectId, displayId) {
+  const sel = document.getElementById(selectId);
+  const div = document.getElementById(displayId);
+  if (!sel || !div) return;
+  const val = sel.value;
+  if (!val) { div.innerHTML = ''; return; }
+  const meta = getEquipMeta(val);
+  if (val === '皮革區') {
+    div.className = 'alert alert-warning mt-2 py-2 mb-2 border-warning';
+    div.innerHTML = `<strong>特別注意：</strong>此區無志工老師指導，使用者須具備自行操作能力。<br><span class="small opacity-75">規格：${escHtml(meta.spec)}</span>`;
+  } else {
+    div.className = 'small text-muted mb-2 mt-1';
+    div.innerHTML = `<i class="bi bi-cpu"></i> 規格參考：${escHtml(meta.spec)}${meta.qtyConfigured ? `（目前開放可用：${meta.availQty} 台）` : ''}`;
+  }
+}
+
+function getMinBookingDate() {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  if (currentMode === 'group') {
+    const minDate = new Date(today);
+    minDate.setDate(today.getDate() + 15);
+    return minDate;
+  }
+  let currentDate = new Date(today);
+  const closedSet = new Set(formConfig.closedDates || []);
+  const dow = currentDate.getDay();
+  if (dow === 2 || dow === 3) {
+    currentDate.setDate(currentDate.getDate() + 4);
+  } else {
+    let added = 0;
+    while (added < 4) {
+      currentDate.setDate(currentDate.getDate() + 1);
+      const d = currentDate.getDay();
+      if (d !== 6 && d !== 0 && d !== 1 && !closedSet.has(formatDateString(currentDate))) added++;
+    }
+  }
+  return currentDate;
+}
+
+function formatDateString(dObj) {
+  return `${dObj.getFullYear()}-${String(dObj.getMonth() + 1).padStart(2, '0')}-${String(dObj.getDate()).padStart(2, '0')}`;
+}
+
+function checkEarlyBookingWarning(dateStr, labelStr) {
+  const minDate = getMinBookingDate();
+  if (dateStr === formatDateString(minDate)) {
+    const dl = new Date(minDate);
+    dl.setDate(minDate.getDate() - 4);
+    if (!confirm(`${labelStr}預約日期為 ${dateStr}。如需取消，最晚需於 ${formatDateString(dl)} (含)前取消，否則將無法取消申請。\n\n是否確認選擇此日期？`)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function validateBackupDate(dateStr, labelStr) {
+  if (!dateStr) return true;
+  const dObj = new Date(dateStr);
+  if (isNaN(dObj.getTime())) { alert(`${labelStr} 日期格式錯誤`); return false; }
+  const minDate = getMinBookingDate();
+  if (dObj < minDate) { alert(`錯誤！${labelStr}不可早於最早可預約日 ${formatDateString(minDate)}。`); return false; }
+  if (dObj.getDay() === 1 || formConfig.closedDates?.includes(dateStr)) { alert(`${labelStr} (${dateStr}) 為休館日/國定假日，不可選擇。`); return false; }
+  const dayCourses = formConfig.courseSchedule?.filter(c => c.date === dateStr) || [];
+  const hasAM = dayCourses.some(c => ['AM', 'FD', 'ALL'].includes(c.session));
+  const hasPM = dayCourses.some(c => ['PM', 'FD', 'ALL'].includes(c.session));
+  if ((hasAM && hasPM) || dayCourses.some(c => ['FD', 'ALL'].includes(c.session))) {
+    alert(`${labelStr} (${dateStr}) 全天有創客課程/內部訓練未開放。`);
+    return false;
+  }
+  return checkEarlyBookingWarning(dateStr, labelStr);
+}
+
+function isEquipmentBlockedInSlot(slotData, reqCounts) {
+  if (!slotData) return false;
+  for (const [eq, reqQty] of Object.entries(reqCounts)) {
+    const meta = getEquipMeta(eq);
+    if (!meta.isOpen) return true;
+    if (eq === '雷射雕刻機' && slotData.count > 0) return true;
+    const used = (slotData.devices && slotData.devices[eq]) || 0;
+    if (used + reqQty > meta.availQty) return true;
+  }
+  return false;
+}
+
+function renderCalendarGrid() {
+  const year = calendarCurrentDate.getFullYear();
+  const month = calendarCurrentDate.getMonth();
+  document.getElementById('calendarMonthTitle').innerText = `${year}年 ${String(month + 1).padStart(2, '0')}月`;
+  const firstDay = new Date(year, month, 1);
+  const lastDay = new Date(year, month + 1, 0);
+  const gridBody = document.getElementById('calendarGridBody');
+  gridBody.innerHTML = '';
+
+  for (let i = 0; i < firstDay.getDay(); i++) {
+    gridBody.insertAdjacentHTML('beforeend', '<div class="calendar-cell disabled"><div class="day-number"></div></div>');
+  }
+
+  const minBookingDate = getMinBookingDate();
+  const minStr = formatDateString(minBookingDate);
+  ['backupDate1', 'backupDate2', 'gBackupDate1', 'gBackupDate2'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.min = minStr;
+  });
+
+  const applyType = (currentMode === 'group')
+    ? document.querySelector('input[name="groupMode"]:checked')?.value
+    : document.querySelector('input[name="applyType"]:checked')?.value;
+  const isExperienceCourse = (applyType === '體驗課程');
+  const reqCounts = getRequestedEquipCounts();
+
+  for (let d = 1; d <= lastDay.getDate(); d++) {
+    const dateObj = new Date(year, month, d);
+    dateObj.setHours(0, 0, 0, 0);
+    const dateStr = formatDateString(dateObj);
+    const isClosed = dateObj.getDay() === 1 || formConfig.closedDates?.includes(dateStr);
+    const dayCourses = formConfig.courseSchedule?.filter(c => c.date === dateStr) || [];
+    const hasAMCourse = dayCourses.some(c => ['AM', 'FD', 'ALL'].includes(c.session));
+    const hasPMCourse = dayCourses.some(c => ['PM', 'FD', 'ALL'].includes(c.session));
+    const isFullDayCourse = (hasAMCourse && hasPMCourse) || dayCourses.some(c => ['FD', 'ALL'].includes(c.session));
+    const isTooEarly = dateObj < minBookingDate;
+    let isDisabled = isClosed || isTooEarly || isFullDayCourse;
+
+    const occ = formConfig.slotOccupancy?.[dateStr];
+    let amUnavailable = hasAMCourse || isFullDayCourse;
+    let pmUnavailable = hasPMCourse || isFullDayCourse;
+
+    const checkSlot = (slot) => {
+      const cnt = slot?.count || 0;
+      if (isExperienceCourse) return cnt > 0;
+      if (currentMode === 'individual') {
+        if (slot?.isGroupLocked || cnt >= 5 || slot?.isExperienceCourse) return true;
+        return isEquipmentBlockedInSlot(slot, reqCounts);
+      } else {
+        return Boolean(slot?.isIndividualExist || slot?.isGroupLocked || cnt >= 5 || slot?.isExperienceCourse);
+      }
+    };
+
+    if (checkSlot(occ?.AM)) amUnavailable = true;
+    if (checkSlot(occ?.PM)) pmUnavailable = true;
+    if (amUnavailable && pmUnavailable) isDisabled = true;
+
+    let cellClass = isDisabled ? 'calendar-cell disabled' : 'calendar-cell';
+    if (document.getElementById('reserveDate').value === dateStr) cellClass += ' selected';
+
+    let badgeHtml = '';
+    if (isClosed) badgeHtml = '<span class="status-badge badge-closed-tag">休館日</span>';
+    else if (isTooEarly) badgeHtml = '<span class="status-badge badge-closed-tag">未開放</span>';
+    else if (isFullDayCourse) badgeHtml = '<span class="status-badge badge-closed-tag">開課/訓練</span>';
+    else if (isDisabled) {
+      const locked = occ?.AM?.isGroupLocked || occ?.PM?.isGroupLocked || occ?.AM?.isExperienceCourse || occ?.PM?.isExperienceCourse;
+      badgeHtml = currentMode === 'individual'
+        ? `<span class="status-badge badge-locked">${locked ? '場地使用中' : '不可預約'}</span>`
+        : '<span class="status-badge badge-full">不可包場</span>';
+    } else if (amUnavailable) badgeHtml = '<span class="status-badge badge-warning-tag">[PM 可預約]</span>';
+    else if (pmUnavailable) badgeHtml = '<span class="status-badge badge-warning-tag">[AM 可預約]</span>';
+    else badgeHtml = '<span class="status-badge badge-open">可預約</span>';
+
+    gridBody.insertAdjacentHTML('beforeend', `
+      <div class="${cellClass}" onclick="selectCalendarDate('${dateStr}', ${isDisabled})">
+        <div class="day-number">${d}</div><div>${badgeHtml}</div>
+      </div>`);
+  }
+}
+
+function renderStatusCalendar() {
+  const year = statusCurrentDate.getFullYear();
+  const month = statusCurrentDate.getMonth();
+  document.getElementById('statusMonthTitle').innerText = `${year}年 ${String(month + 1).padStart(2, '0')}月`;
+  const firstDay = new Date(year, month, 1);
+  const lastDay = new Date(year, month + 1, 0);
+  const gridBody = document.getElementById('statusGridBody');
+  if (!gridBody) return;
+  gridBody.innerHTML = '';
+
+  for (let i = 0; i < firstDay.getDay(); i++) {
+    gridBody.insertAdjacentHTML('beforeend', '<div class="calendar-cell border-0" style="background:transparent; cursor:default;"></div>');
+  }
+
+  for (let d = 1; d <= lastDay.getDate(); d++) {
+    const dateObj = new Date(year, month, d);
+    const dateStr = formatDateString(dateObj);
+    const isClosed = dateObj.getDay() === 1 || formConfig.closedDates?.includes(dateStr);
+    const dayCourses = formConfig.courseSchedule?.filter(c => c.date === dateStr) || [];
+    const occ = formConfig.slotOccupancy?.[dateStr];
+    let html = `<div class="fw-bold text-center border-bottom pb-1 mb-1">${d}</div>`;
+    if (isClosed) {
+      html += '<div class="text-danger small fw-bold text-center mt-2">休館日</div>';
+    } else {
+      dayCourses.forEach(c => {
+        html += `<div class="badge bg-primary text-wrap mb-1 d-block text-start" style="font-size:0.75rem;"><i class="bi bi-book"></i> ${escHtml(c.session)} ${escHtml(c.name)}</div>`;
+      });
+      if (occ) {
+        ['AM', 'PM'].forEach(session => {
+          const slot = occ[session];
+          if (!slot) return;
+          const label = session === 'AM' ? '上午' : '下午';
+          if (slot.isExperienceCourse) html += `<div class="badge bg-success text-wrap mb-1 d-block text-start" style="font-size:0.75rem;">${label} 體驗課程</div>`;
+          else if (slot.isGroupLocked) html += `<div class="badge text-dark text-wrap mb-1 d-block text-start" style="background-color:#ffeb3b; font-size:0.75rem;">${label} 團體包場</div>`;
+          if (slot.devices && Object.keys(slot.devices).length > 0) {
+            const devStr = Object.entries(slot.devices).map(([dev, cnt]) => `${escHtml(dev)}*${cnt}`).join('<br>');
+            html += `<div class="small text-muted" style="line-height:1.3; font-size:0.78rem; border-left:3px solid #8d6e63; padding-left:5px; margin-bottom:4px; text-align:left;"><strong class="text-dark">${session}</strong><br>${devStr}</div>`;
+          }
+        });
+      }
+    }
+    gridBody.insertAdjacentHTML('beforeend', `<div class="calendar-cell" style="cursor:default; align-items:stretch; justify-content:flex-start; min-height:120px; padding:6px;">${html}</div>`);
+  }
+}
+
+document.getElementById('btnPrevMonth').onclick = () => { calendarCurrentDate.setMonth(calendarCurrentDate.getMonth() - 1); renderCalendarGrid(); };
+document.getElementById('btnNextMonth').onclick = () => { calendarCurrentDate.setMonth(calendarCurrentDate.getMonth() + 1); renderCalendarGrid(); };
+
+function selectCalendarDate(dateStr, isDisabled) {
+  if (isDisabled) { alert('此日期暫未開放預約 (休館、天數限制、整天開課訓練或包場中)'); return; }
+  if (!checkEarlyBookingWarning(dateStr, '主時段')) return;
+  document.getElementById('reserveDate').value = dateStr;
+  renderCalendarGrid();
+  checkLaserNoiseAlert();
+
+  const piggyBoard = document.getElementById('piggybackBoard');
+  const piggyContent = document.getElementById('piggybackContent');
+  if (currentMode === 'group') {
+    piggyBoard.classList.add('hidden');
+  } else {
+    const infoItems = [];
+    (formConfig.courseSchedule?.filter(c => c.date === dateStr) || []).forEach(c => infoItems.push(`📘 創客課程：${escHtml(c.name)} (時段: ${escHtml(c.session)})`));
+    const occ = formConfig.slotOccupancy?.[dateStr];
+    const fullAM = occ?.AM?.count >= 5;
+    const fullPM = occ?.PM?.count >= 5;
+    if (fullAM) infoItems.push('🚫 上午已滿 5 組，無法預約');
+    if (fullPM) infoItems.push('🚫 下午已滿 5 組，無法預約');
+    (formConfig.approvedList?.filter(a => a.date === dateStr) || []).forEach(a => {
+      const { isAM, isPM } = getTimeAffects(a.time);
+      if ((isAM && fullAM) || (isPM && fullPM)) return;
+      infoItems.push(`🚗 搭順風車已核准預約：${escHtml(a.item)} (${escHtml(a.time)})`);
+    });
+    piggyContent.innerHTML = infoItems.length > 0 ? infoItems.join('<br>') : '當日尚無其他創客課程或已核准預約。';
+    piggyBoard.classList.remove('hidden');
+  }
+  updateEndTimeOptions();
+}
+
+/* --- 第一步：資格驗證（黑名單、停權列表、4 單上限） --- */
+document.getElementById('btnToPhase2').addEventListener('click', function() {
+  const normId = normalizeString(document.getElementById('userIdInput').value);
+  document.getElementById('userIdInput').value = normId;
+  const email = document.getElementById('emailInput').value;
+  const userName = document.getElementById('userNameInput').value;
+  const isVolunteerCheck = (normId === 'MAKERSPACE' && currentMode === 'individual');
+
+  const ageEl = document.getElementById('userAge');
+  const phoneEl = document.getElementById('userPhoneInput');
+  if (isVolunteerCheck) {
+    if (ageEl) { ageEl.required = false; ageEl.removeAttribute('min'); }
+    if (phoneEl) phoneEl.required = false;
+  } else {
+    if (ageEl && currentMode === 'individual') { ageEl.required = true; ageEl.setAttribute('min', '12'); }
+    if (phoneEl) phoneEl.required = true;
+  }
+
+  const inputs = document.getElementById('phase1').querySelectorAll('input, select');
+  for (let i = 0; i < inputs.length; i++) {
+    const el = inputs[i];
+    if (el.disabled || el.closest('.hidden')) continue;
+    if (!el.checkValidity()) { el.reportValidity(); return; }
+  }
+
+  if (currentMode === 'individual') {
+    if (document.getElementsByName('companion2_name')[0]?.value.trim() && !document.getElementsByName('companion2_age')[0]?.value.trim()) {
+      alert('請填寫陪同者 2 的年齡'); return;
+    }
+    if (document.getElementsByName('companion3_name')[0]?.value.trim() && !document.getElementsByName('companion3_age')[0]?.value.trim()) {
+      alert('請填寫陪同者 3 的年齡'); return;
+    }
+  }
+
+  if (currentMode === 'group') {
+    const rows = document.querySelectorAll('.roster-row');
+    let filled = 0;
+    rows.forEach(r => { if (r.querySelector('.roster-name')?.value.trim() && r.querySelector('.roster-id')?.value.trim()) filled++; });
+    if (rows.length < 8 || rows.length > 15 || filled < 8) { alert('團體成員名冊需填寫 8 至 15 位成員之姓名與身分證字號'); return; }
+  }
+
+  if (!isVolunteerCheck) {
+    const idType = document.getElementById('idType').value;
+    const idRegex = (idType === '臺灣身分證' || idType === '居留證') ? /(^[A-Z][0-9]{9}$)|(^[A-Z]{2}[0-9]{8}$)/ : /^[A-Z0-9]+$/;
+    if (!idRegex.test(normId)) {
+      document.getElementById('idError').innerText = '證號格式不符 (身分證為1碼大寫英文+9碼數字)';
+      document.getElementById('idError').style.display = 'block';
+      alert('證號格式不符，請檢查紅字訊息');
+      return;
+    }
+    document.getElementById('idError').style.display = 'none';
+  }
+
+  const btn = this;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> 檢查資格中...';
+
+  callBackend('checkUserEligibility', { id: normId, email, userName, isGroupMode: currentMode === 'group' })
+    .then(res => {
+      btn.disabled = false;
+      btn.innerHTML = '下一步 <i class="bi bi-arrow-right"></i>';
+      if (res && res.valid) {
+        isVolunteerUser = Boolean(res.isVolunteer);
+        userRemainingQuota = (res.remainingQuota !== undefined) ? res.remainingQuota : (formConfig.maxActiveSlots || 4);
+        const qBadge = document.getElementById('quotaBadge');
+        if (qBadge) {
+          qBadge.textContent = isVolunteerUser ? '志工通道' : `可預約額度：剩餘 ${userRemainingQuota} / ${formConfig.maxActiveSlots || 4} 單`;
+          qBadge.classList.remove('hidden');
+        }
+        if (isVolunteerUser) {
+          alert('歡迎！已成功通過志工身份授權驗證。');
+          document.getElementById('divAge').classList.add('hidden');
+          document.getElementById('divPhone').classList.add('hidden');
+          document.getElementById('secVolunteerPartners').classList.remove('hidden');
+          document.getElementById('secBackupDates').classList.add('hidden');
+          document.getElementById('divVolunteerNeed').classList.add('hidden');
+          document.getElementById('timeSlotHint').classList.add('hidden');
+          document.getElementById('divRadioCourse').classList.add('hidden');
+          document.getElementById('typeEquip').checked = true;
+          updateApplyTypeUI();
+        } else {
+          document.getElementById('divAge').classList.remove('hidden');
+          document.getElementById('divPhone').classList.remove('hidden');
+          document.getElementById('secVolunteerPartners').classList.add('hidden');
+          document.getElementById('secBackupDates').classList.remove('hidden');
+          document.getElementById('divVolunteerNeed').classList.remove('hidden');
+          document.getElementById('timeSlotHint').classList.remove('hidden');
+          document.getElementById('divRadioCourse').classList.remove('hidden');
+        }
+        populateStartTimeOptions();
+        document.getElementById('phase1').classList.add('hidden');
+        document.getElementById('phase2').classList.remove('hidden');
+        updateStep(2);
+        window.scrollTo(0, 0);
+      } else {
+        const msg = (res && res.reason) || '資格驗證未通過';
+        document.getElementById('idError').innerText = msg;
+        document.getElementById('idError').style.display = 'block';
+        alert('資格不符：' + msg);
+      }
+    })
+    .catch(err => {
+      btn.disabled = false;
+      btn.innerHTML = '下一步 <i class="bi bi-arrow-right"></i>';
+      alert('系統連線錯誤：' + (err.message || err));
+    });
+});
+
+function normalizeString(str) {
+  if (!str) return '';
+  return str.replace(/[\uFF01-\uFF5E]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xfee0)).replace(/\s+/g, '').toUpperCase();
+}
+
+function validateBackupSlot(dateStr, timeStr, labelStr) {
+  if (!dateStr) return true;
+  if (!timeStr) { alert(`您填寫了${labelStr}，請選擇對應之備案時段。`); return false; }
+
+  const dayCourses = formConfig.courseSchedule?.filter(c => c.date === dateStr) || [];
+  const hasAMCourse = dayCourses.some(c => ['AM', 'FD', 'ALL'].includes(c.session));
+  const hasPMCourse = dayCourses.some(c => ['PM', 'FD', 'ALL'].includes(c.session));
+  const { isAM, isPM } = getTimeAffects(timeStr);
+  if (hasAMCourse && isAM) { alert(`${labelStr} (${dateStr}) 上午已有創客課程。`); return false; }
+  if (hasPMCourse && isPM) { alert(`${labelStr} (${dateStr}) 下午已有創客課程。`); return false; }
+
+  const occ = formConfig.slotOccupancy?.[dateStr];
+  if (!occ) return true;
+  const slots = [];
+  if (isAM && occ.AM) slots.push({ name: '上午', data: occ.AM });
+  if (isPM && occ.PM) slots.push({ name: '下午', data: occ.PM });
+
+  const applyType = (currentMode === 'group') ? document.querySelector('input[name="groupMode"]:checked')?.value : document.querySelector('input[name="applyType"]:checked')?.value;
+  const reqCounts = getRequestedEquipCounts();
+
+  for (const s of slots) {
+    if (applyType === '體驗課程') {
+      if (s.data.count > 0) { alert(`${labelStr} (${dateStr}) ${s.name}時段已有人預約。`); return false; }
+    } else {
+      if (s.data.isExperienceCourse) { alert(`${labelStr} (${dateStr}) ${s.name}時段已有體驗課程。`); return false; }
+      if (currentMode === 'individual' && s.data.isGroupLocked) { alert(`${labelStr} (${dateStr}) ${s.name}時段已有團體包場。`); return false; }
+      if (currentMode === 'group' && s.data.isIndividualExist) { alert(`${labelStr} (${dateStr}) ${s.name}時段已有個人預約。`); return false; }
+      if (s.data.count >= 5) { alert(`${labelStr} (${dateStr}) ${s.name}時段已額滿。`); return false; }
+      for (const [eq, qty] of Object.entries(reqCounts)) {
+        const meta = getEquipMeta(eq);
+        if (!meta.isOpen) { alert(`設備「${eq}」目前狀態為「${meta.statusText}」。`); return false; }
+        if (eq === '雷射雕刻機' && s.data.count > 0) { alert(`${labelStr} (${dateStr}) ${s.name}已有他人使用，不可借出雷雕機。`); return false; }
+        const used = (s.data.devices && s.data.devices[eq]) || 0;
+        if (used + qty > meta.availQty) {
+          alert(`${labelStr} (${dateStr}) ${s.name}「${eq}」可用台數不足（剩餘 ${Math.max(0, meta.availQty - used)} 台）。`);
+          return false;
+        }
+      }
+    }
+  }
+  return true;
+}
+
+['backupDate1', 'backupTime1', 'backupDate2', 'backupTime2', 'gBackupDate1', 'gBackupTime1', 'gBackupDate2', 'gBackupTime2'].forEach(id => {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.addEventListener('change', function() {
+    const isG = id.startsWith('g');
+    const num = id.includes('1') ? 1 : 2;
+    const dId = isG ? `gBackupDate${num}` : `backupDate${num}`;
+    const tId = isG ? `gBackupTime${num}` : `backupTime${num}`;
+    const lbl = (isG ? '團體備案 ' : '備案 ') + num;
+    const dVal = document.getElementById(dId).value;
+    const tVal = document.getElementById(tId).value;
+    if (id.includes('Date') && dVal && !validateBackupDate(dVal, lbl)) { document.getElementById(dId).value = ''; return; }
+    if (dVal && tVal && !validateBackupSlot(dVal, tVal, lbl)) {
+      document.getElementById(tId).value = '';
+      if (id.includes('Time') && this.tagName !== 'SELECT') this.value = '';
+    }
+  });
+});
+
+/* --- 第二步：檢查主時段、第二台設備計費確認、跨上下午額度、動態設備台數 --- */
+document.getElementById('btnToPhase3').addEventListener('click', function() {
+  const rDate = document.getElementById('reserveDate').value;
+  const rTime = document.getElementById('reserveTime').value;
+  if (!rDate || !rTime) { alert('請完成主預約日期與時段選擇（需包含開始與結束時間）'); return; }
+
+  const applyType = (currentMode === 'group')
+    ? document.querySelector('input[name="groupMode"]:checked')?.value
+    : document.querySelector('input[name="applyType"]:checked')?.value;
+
+  if (applyType === '設備使用') {
+    if (!document.getElementById('equipSelect1').value) { alert('請選擇至少第一台設備'); return; }
+    if (document.getElementById('chkDevice2').checked) {
+      if (!document.getElementById('equipSelect2').value) { alert('您已勾選需要第二台設備，請選擇設備名稱或取消勾選。'); return; }
+      if (!document.getElementById('chkDevice2FeeConfirm').checked) {
+        alert('請勾選確認「無論當日實際有無使用第 2 台設備，皆須以 2 台設備計費」。');
+        return;
+      }
+    }
+    if (!document.getElementById('projectDescInput').value.trim()) { alert('請填寫作品描述。'); return; }
+  }
+
+  if (currentMode === 'individual' && !isVolunteerUser && isCrossAfternoon(rTime) && userRemainingQuota < 2) {
+    alert(`您目前僅剩 ${userRemainingQuota} 個可預約額度，跨上下午預約需佔用 2 個額度（上午 1 筆＋下午 1 筆），請縮短為單一時段。`);
+    return;
+  }
+
+  const mainOcc = formConfig.slotOccupancy?.[rDate];
+  const { isAM, isPM } = getTimeAffects(rTime);
+  const mainSlots = [];
+  if (isAM && mainOcc?.AM) mainSlots.push({ name: '上午', data: mainOcc.AM });
+  if (isPM && mainOcc?.PM) mainSlots.push({ name: '下午', data: mainOcc.PM });
+
+  const reqCounts = getRequestedEquipCounts();
+  for (const s of mainSlots) {
+    if (applyType === '體驗課程') {
+      if (s.data.count > 0) { alert(`該主時段 (${s.name}) 已有人預約，無法預約體驗課程。`); return; }
+    } else {
+      if (s.data.isExperienceCourse) { alert(`該主時段 (${s.name}) 已有體驗課程預約。`); return; }
+      if (currentMode === 'individual' && s.data.isGroupLocked) { alert(`該主時段 (${s.name}) 已有團體包場。`); return; }
+      if (currentMode === 'group' && s.data.isIndividualExist) { alert(`該主時段 (${s.name}) 已有個人預約，無法團體包場。`); return; }
+      if (s.data.count >= 5) { alert(`該主時段 (${s.name}) 預約額滿（達 5 組上限）。`); return; }
+      for (const [eq, qty] of Object.entries(reqCounts)) {
+        const meta = getEquipMeta(eq);
+        if (!meta.isOpen) { alert(`設備「${eq}」目前狀態為「${meta.statusText}」。`); return; }
+        if (eq === '雷射雕刻機' && s.data.count > 0) { alert(`該主時段 (${s.name}) 已有他人使用場地，不可再借出雷雕機。`); return; }
+        const used = (s.data.devices && s.data.devices[eq]) || 0;
+        if (used + qty > meta.availQty) {
+          alert(`該主時段 (${s.name})「${eq}」剩餘可用 ${Math.max(0, meta.availQty - used)} 台（您申請 ${qty} 台），請改選其他時段。`);
+          return;
+        }
+      }
+    }
+  }
+
+  if (!isVolunteerUser) {
+    const b1d = document.getElementById(currentMode === 'group' ? 'gBackupDate1' : 'backupDate1').value;
+    const b1t = document.getElementById(currentMode === 'group' ? 'gBackupTime1' : 'backupTime1').value;
+    const b2d = document.getElementById(currentMode === 'group' ? 'gBackupDate2' : 'backupDate2').value;
+    const b2t = document.getElementById(currentMode === 'group' ? 'gBackupTime2' : 'backupTime2').value;
+    if (b1d && !validateBackupDate(b1d, '備案 1')) return;
+    if (!validateBackupSlot(b1d, b1t, '備案 1')) return;
+    if (b2d && !validateBackupDate(b2d, '備案 2')) return;
+    if (!validateBackupSlot(b2d, b2t, '備案 2')) return;
+  }
+
+  if (document.getElementById('buyYes').checked && applyType !== '體驗課程') {
+    const details = getSelectedConsumableDetails();
+    if (details.length === 0) { alert('您選擇了購買耗材，請至少勾選一項耗材項目。'); return; }
+  }
+
+  if (applyType === '體驗課程') {
+    const courseDetail = document.getElementById('courseSelect').value;
+    if (!courseDetail) { alert('請選擇一門體驗課程'); return; }
+    if (currentMode === 'individual') {
+      const btn = this;
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> 檢查體驗次數中...';
+      callBackend('checkCourseLimit', { id: document.getElementById('userIdInput').value, courseName: courseDetail })
+        .then(res => {
+          btn.disabled = false;
+          btn.innerHTML = '下一步 <i class="bi bi-arrow-right"></i>';
+          if (res.valid) proceedToPhase3();
+          else alert(res.message);
+        })
+        .catch(() => {
+          btn.disabled = false;
+          btn.innerHTML = '下一步 <i class="bi bi-arrow-right"></i>';
+          proceedToPhase3();
+        });
+      return;
+    }
+  }
+
+  proceedToPhase3();
+});
+
+function proceedToPhase3() {
+  const isGroup = currentMode === 'group';
+  const applyType = isGroup ? document.querySelector('input[name="groupMode"]:checked').value : document.querySelector('input[name="applyType"]:checked').value;
+  const rDate = document.getElementById('reserveDate').value;
+  const rTime = document.getElementById('reserveTime').value;
+  const eq1 = applyType === '體驗課程' ? document.getElementById('courseSelect').value : document.getElementById('equipSelect1').value;
+  const eq2 = (applyType !== '體驗課程' && document.getElementById('chkDevice2').checked) ? document.getElementById('equipSelect2').value : '';
+  const cons = (applyType !== '體驗課程' && document.getElementById('buyYes').checked)
+    ? getSelectedConsumableDetails().map(c => `${c.name} x${c.qty}`).join('、')
+    : '無';
+  const cross = (!isGroup && !isVolunteerUser && isCrossAfternoon(rTime))
+    ? `<div class="text-primary fw-bold">跨時段拆單：上午＋下午共 2 筆（偏好：${document.querySelector('input[name="crossSlotPref"]:checked')?.value || '允許拆單'}）</div>`
+    : '';
+  const feeWarn = eq2 ? '<div class="text-danger fw-bold">※ 已確認：預約第 2 台設備，無論有無使用皆以 2 台計費</div>' : '';
+
+  document.getElementById('summaryContent').innerHTML = `
+    <div><strong>日期時段：</strong>${escHtml(rDate)}　${escHtml(rTime)}</div>
+    ${cross}
+    <div><strong>申請項目：</strong>${escHtml(applyType)} — ${escHtml(eq1)}${eq2 ? '、' + escHtml(eq2) : ''}</div>
+    ${feeWarn}
+    <div><strong>預計耗材：</strong>${escHtml(cons)} <span class="text-muted">（僅供參考，不予保留，請依現場庫存為準）</span></div>`;
+
+  document.getElementById('phase2').classList.add('hidden');
+  document.getElementById('phase3').classList.remove('hidden');
+  updateStep(3);
+  window.scrollTo(0, 0);
+}
+
+document.getElementById('btnBackToPhase1').onclick = () => { document.getElementById('phase2').classList.add('hidden'); document.getElementById('phase1').classList.remove('hidden'); updateStep(1); window.scrollTo(0, 0); };
+document.getElementById('btnBackToPhase2').onclick = () => { document.getElementById('phase3').classList.add('hidden'); document.getElementById('phase2').classList.remove('hidden'); updateStep(2); window.scrollTo(0, 0); };
+
+/* --- 第三步：送出 --- */
+document.getElementById('bookingForm').addEventListener('submit', function(e) {
+  e.preventDefault();
+  const ruleVal = document.querySelector('input[name="agreeRules"]:checked')?.value;
+  const ipVal = document.querySelector('input[name="agreeIP"]:checked')?.value;
+  if (!ruleVal || !ipVal || ruleVal === '不同意' || ipVal === '不同意') {
+    alert('須同意所有條款方可申請');
+    return;
+  }
+
+  const isGroup = currentMode === 'group';
+  const rTime = document.getElementById('reserveTime').value;
+  const formData = {
+    isGroup,
+    isVolunteer: isVolunteerUser,
+    email: this.email.value,
+    userName: this.userName.value,
+    idType: this.idType ? this.idType.value : '臺灣身分證',
+    userId: this.userId.value,
+    userAge: this.userAge ? this.userAge.value : '',
+    userPhone: this.userPhone ? this.userPhone.value : '',
+    groupMembersList: isGroup ? getGroupRosterString() : '',
+    volunteerPartners: isVolunteerUser ? getSelectedVolunteerPartnersString() : '',
+    companions: `2:${this.companion2_name?.value || ''}, 3:${this.companion3_name?.value || ''}`,
+    reserveDate: this.reserveDate.value,
+    reserveTime: rTime,
+    crossSlotPref: (!isGroup && !isVolunteerUser && isCrossAfternoon(rTime))
+      ? (document.querySelector('input[name="crossSlotPref"]:checked')?.value || '允許拆單')
+      : '',
+    backupDate1: isGroup ? document.getElementById('gBackupDate1').value : this.backupDate1.value,
+    backupTime1: isGroup ? document.getElementById('gBackupTime1').value : this.backupTime1.value,
+    backupDate2: isGroup ? document.getElementById('gBackupDate2').value : this.backupDate2.value,
+    backupTime2: isGroup ? document.getElementById('gBackupTime2').value : this.backupTime2.value,
+    applyType: isGroup ? document.querySelector('input[name="groupMode"]:checked').value : document.querySelector('input[name="applyType"]:checked')?.value,
+    device1: '',
+    device2: '',
+    needVolunteer: this.needVolunteerSelect ? this.needVolunteerSelect.value : '',
+    projectDesc: this.projectDesc ? this.projectDesc.value : '',
+    buyConsumables: this.buyConsumables ? document.querySelector('input[name="buyConsumables"]:checked')?.value : '否',
+    consumableDetails: getSelectedConsumableDetails(),
+    agreeRules: ruleVal,
+    agreeIP: ipVal
+  };
+
+  if (formData.applyType === '體驗課程') formData.device1 = this.courseDetail.value;
+  else {
+    formData.device1 = this.equipDetail1.value;
+    if (document.getElementById('chkDevice2').checked) formData.device2 = this.equipDetail2.value;
+  }
+
+  const btn = document.getElementById('btnSubmit');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> 處理中...';
+
+  callBackend('submitForm', { formData })
+    .then(res => {
+      if (res && res.success) {
+        lastSubmittedResId = res.reservationID;
+        document.getElementById('bookingForm').classList.add('hidden');
+        document.getElementById('progressBar').classList.add('hidden');
+        document.getElementById('successScreen').classList.remove('hidden');
+        document.getElementById('replyDateDisplay').innerText = res.replyDate;
+
+        const idBox = document.getElementById('resIdDisplay');
+        const grpBox = document.getElementById('groupIdSuccessInfo');
+        if (Array.isArray(res.reservationIDs) && res.reservationIDs.length > 1) {
+          idBox.innerHTML = res.reservationIDs.map(x =>
+            `<div class="fs-4 my-1">${x.tag === 'AM' ? '上午場' : '下午場'}（${escHtml(x.time)}）：${escHtml(x.id)}</div>`
+          ).join('');
+          grpBox.innerHTML = `群組單號：<strong>${escHtml(res.groupId)}</strong>（偏好：${escHtml(res.crossPref)}）`;
+          grpBox.classList.remove('hidden');
+        } else {
+          idBox.innerHTML = `<span class="display-5">${escHtml(res.reservationID)}</span>`;
+          grpBox.classList.add('hidden');
+        }
+        window.scrollTo(0, 0);
+      } else {
+        alert('系統錯誤：' + ((res && res.message) || '送出失敗'));
+        btn.disabled = false;
+        btn.innerHTML = '送出申請 <i class="bi bi-check-lg"></i>';
+      }
+    })
+    .catch(err => {
+      btn.disabled = false;
+      btn.innerHTML = '送出申請 <i class="bi bi-check-lg"></i>';
+      alert('提交失敗：' + (err.message || err));
+    });
+});
+
+/* --- 進度查詢與取消 --- */
+document.getElementById('btnSearch').addEventListener('click', function() {
+  const id = document.getElementById('searchIdInput').value.trim();
+  if (!id) { alert('請輸入預約編號'); return; }
+  const btn = this;
+  btn.disabled = true;
+  btn.innerText = '查詢中...';
+
+  callBackend('searchReservation', { resId: id })
+    .then(res => {
+      btn.disabled = false;
+      btn.innerText = '查詢';
+      const div = document.getElementById('searchResult');
+      if (res && res.found) {
+        let cardClass = 'border-primary', headerClass = 'bg-primary', bodyStyle = '', badgeClass = 'bg-primary';
+        if (res.status.includes('已取消')) { cardClass = 'border-secondary'; headerClass = 'bg-secondary'; bodyStyle = 'background-color: #f2f2f2;'; badgeClass = 'bg-secondary'; }
+        else if (res.status.includes('未通過') || res.status.includes('不通過')) { cardClass = 'border-danger'; headerClass = 'bg-danger'; bodyStyle = 'background-color: #f8d7da;'; badgeClass = 'bg-danger'; }
+        else if (res.status.includes('已通過')) { cardClass = 'border-success'; headerClass = 'bg-success'; bodyStyle = 'background-color: #d1e7dd;'; badgeClass = 'bg-success'; }
+
+        let cancelBtnHtml = '';
+        if (res.canCancel) cancelBtnHtml = `<button class="btn btn-outline-danger w-100 mt-3" id="btnCancel_${res.rowId}" onclick="doCancel('${escHtml(id)}', ${res.rowId})">取消此預約</button>`;
+        else if (!res.status.includes('已取消')) cancelBtnHtml = '<div class="alert alert-secondary mt-3 mb-0 small">未達取消期限 (3天前) 或狀態不允許取消</div>';
+
+        const backupInfo = res.backup1 !== null
+          ? `<p class="card-text mb-1 text-muted small">備案 1：${escHtml(res.backup1)}</p><p class="card-text mb-2 text-muted small">備案 2：${escHtml(res.backup2)}</p>`
+          : '';
+        const groupInfo = res.groupId
+          ? `<p class="card-text mb-1 small text-primary"><strong>群組單號：</strong>${escHtml(res.groupId)}（${escHtml(res.crossPref || '允許拆單')}）</p>`
+          : '';
+        const noteHtml = res.note
+          ? `<div class="alert alert-warning mt-2 mb-2 border-warning text-dark" style="font-size:0.9rem;white-space:pre-wrap;"><i class="bi bi-info-circle-fill"></i> <strong>管理員備註：</strong><br>${escHtml(res.note)}</div>`
+          : '';
+
+        div.innerHTML = `<div class="card ${cardClass} mb-3"><div class="card-header ${headerClass} text-white fw-bold">查詢結果</div><div class="card-body" style="${bodyStyle}"><h5 class="card-title">預約項目：${escHtml(res.item)}</h5><p class="card-text mb-1"><strong>日期時段：</strong>${escHtml(res.date)} (${escHtml(res.time)})</p>${groupInfo}${backupInfo}<p class="card-text mb-1 small"><strong>作品 / 夥伴：</strong>${escHtml(res.project)}</p><p class="card-text mb-2 small"><strong>耗材：</strong>${escHtml(res.consumables)}</p><p class="card-text"><strong>狀態：</strong><span class="badge ${badgeClass}">${escHtml(res.status)}</span></p>${noteHtml}${res.reason ? `<div class="alert alert-danger mb-0">原因：${escHtml(res.reason)}</div>` : ''}${cancelBtnHtml}</div></div>`;
+      } else {
+        div.innerHTML = '<div class="alert alert-warning">查無此編號</div>';
+      }
+    })
+    .catch(err => {
+      btn.disabled = false;
+      btn.innerText = '查詢';
+      alert('查詢失敗：' + (err.message || err));
+    });
+});
+
+function doCancel(resId, rowId) {
+  if (!confirm('確定要取消此預約嗎？此動作無法復原。')) return;
+  const btn = document.getElementById(`btnCancel_${rowId}`);
+  if (btn) { btn.disabled = true; btn.innerText = '處理中...'; }
+  callBackend('cancelReservation', { resId, rowId })
+    .then(res => {
+      if (res && res.success) { alert('取消成功'); document.getElementById('btnSearch').click(); }
+      else { alert('取消失敗：' + ((res && res.message) || '')); if (btn) { btn.disabled = false; btn.innerText = '取消此預約'; } }
+    })
+    .catch(err => {
+      alert('取消失敗：' + (err.message || err));
+      if (btn) { btn.disabled = false; btn.innerText = '取消此預約'; }
+    });
+}
+</script>
+</body>
+</html>
