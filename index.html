@@ -377,6 +377,7 @@
               <div class="mb-3">
                 <label class="form-label">已選預約日期 (請點選上方月曆)</label>
                 <input type="text" class="form-control bg-light" id="reserveDate" name="reserveDate" required readonly style="pointer-events: none;" placeholder="請點選上方月曆格子選擇日期">
+                <div id="earlyBookingNotice" class="alert alert-warning py-2 small mt-2 mb-0 hidden"></div>
               </div>
 
               <!-- 個人/志工時段 -->
@@ -641,6 +642,23 @@
   </div>
 </div>
 
+<!-- 通用確認視窗（相容 Google Sites 內嵌 iframe 與 LINE 瀏覽器） -->
+<div class="modal fade" id="appConfirmModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title fw-bold">請確認</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body" id="appConfirmMessage" style="white-space:pre-wrap;"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" id="appConfirmCancel" data-bs-dismiss="modal">取消</button>
+        <button type="button" class="btn btn-primary" id="appConfirmOk">確定</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 
 <script>
@@ -813,16 +831,39 @@ window.onload = function() {
   document.getElementById('btnApplyOther').onclick = resetFormState;
 };
 
-function switchTabNav(tabType) {
-  if (currentStep > 1 && document.getElementById('successScreen').classList.contains('hidden')) {
-    if (!confirm('切換標籤將會遺失目前填寫的資料，確定要放棄填寫嗎？')) return;
-    resetFormState();
-  } else if (!document.getElementById('successScreen').classList.contains('hidden')) {
-    resetFormState();
-  } else if (tabType !== currentMode && tabType !== 'search' && tabType !== 'status') {
-    resetFormState();
+function uiConfirm(message) {
+  const modalEl = document.getElementById('appConfirmModal');
+  const msgEl = document.getElementById('appConfirmMessage');
+  const okBtn = document.getElementById('appConfirmOk');
+  const cancelBtn = document.getElementById('appConfirmCancel');
+  if (typeof bootstrap === 'undefined' || !bootstrap.Modal || !modalEl || !msgEl || !okBtn) {
+    return Promise.resolve(confirm(message));
   }
+  return new Promise(resolve => {
+    let settled = false;
+    const finish = (val) => {
+      if (settled) return;
+      settled = true;
+      resolve(val);
+    };
+    msgEl.textContent = message;
+    const instance = bootstrap.Modal.getOrCreateInstance(modalEl);
+    const onOk = () => { finish(true); instance.hide(); };
+    const onCancel = () => finish(false);
+    const onHidden = () => {
+      okBtn.removeEventListener('click', onOk);
+      if (cancelBtn) cancelBtn.removeEventListener('click', onCancel);
+      modalEl.removeEventListener('hidden.bs.modal', onHidden);
+      finish(false);
+    };
+    okBtn.addEventListener('click', onOk);
+    if (cancelBtn) cancelBtn.addEventListener('click', onCancel);
+    modalEl.addEventListener('hidden.bs.modal', onHidden);
+    instance.show();
+  });
+}
 
+function proceedSwitchTabNav(tabType) {
   const btnBooking = document.getElementById('pills-booking-tab');
   const btnGroup = document.getElementById('pills-group-tab');
   const btnSearch = document.getElementById('pills-search-tab');
@@ -849,6 +890,22 @@ function switchTabNav(tabType) {
   }
 }
 
+function switchTabNav(tabType) {
+  if (currentStep > 1 && document.getElementById('successScreen').classList.contains('hidden')) {
+    uiConfirm('切換標籤將會遺失目前填寫的資料，確定要放棄填寫嗎？').then(ok => {
+      if (!ok) return;
+      resetFormState();
+      proceedSwitchTabNav(tabType);
+    });
+    return;
+  } else if (!document.getElementById('successScreen').classList.contains('hidden')) {
+    resetFormState();
+  } else if (tabType !== currentMode && tabType !== 'search' && tabType !== 'status') {
+    resetFormState();
+  }
+  proceedSwitchTabNav(tabType);
+}
+
 function resetFormState() {
   document.getElementById('bookingForm').reset();
   document.getElementById('bookingForm').classList.remove('hidden');
@@ -857,6 +914,45 @@ function resetFormState() {
   document.getElementById('phase3').classList.add('hidden');
   document.getElementById('phase2').classList.add('hidden');
   document.getElementById('phase1').classList.remove('hidden');
+
+  // 還原志工通道曾隱藏或變更的欄位
+  document.getElementById('divAge')?.classList.remove('hidden');
+  document.getElementById('divPhone')?.classList.remove('hidden');
+  document.getElementById('secBackupDates')?.classList.remove('hidden');
+  document.getElementById('divVolunteerNeed')?.classList.remove('hidden');
+  document.getElementById('timeSlotHint')?.classList.remove('hidden');
+  document.getElementById('divRadioCourse')?.classList.remove('hidden');
+  const ageEl = document.getElementById('userAge');
+  if (ageEl) { ageEl.required = true; ageEl.setAttribute('min', '12'); }
+  const phoneEl = document.getElementById('userPhoneInput');
+  if (phoneEl) phoneEl.required = true;
+  document.getElementById('secVolunteerPartners')?.classList.add('hidden');
+  document.getElementById('quotaBadge')?.classList.add('hidden');
+
+  // 還原第二步區域與提示
+  document.getElementById('secCourse')?.classList.add('hidden');
+  document.getElementById('secEquip')?.classList.add('hidden');
+  document.getElementById('secDetails')?.classList.add('hidden');
+  document.getElementById('secDateTimeBlock')?.classList.add('hidden');
+  document.getElementById('selectItemFirstPrompt')?.classList.remove('hidden');
+  document.getElementById('piggybackBoard')?.classList.add('hidden');
+  document.getElementById('device2FeeError')?.classList.add('hidden');
+  document.getElementById('phase2ErrorBanner')?.classList.add('hidden');
+  document.getElementById('earlyBookingNotice')?.classList.add('hidden');
+  const spec1 = document.getElementById('specDisplay'); if (spec1) spec1.innerHTML = '';
+  const spec2 = document.getElementById('specDisplay2'); if (spec2) spec2.innerHTML = '';
+  const rDate = document.getElementById('reserveDate'); if (rDate) rDate.value = '';
+  const rTime = document.getElementById('reserveTime'); if (rTime) rTime.value = '';
+  const b1t = document.getElementById('backupTime1'); if (b1t) b1t.value = '';
+  const b2t = document.getElementById('backupTime2'); if (b2t) b2t.value = '';
+
+  // 重置送出按鈕避免卡在「處理中...」
+  const submitBtn = document.getElementById('btnSubmit');
+  if (submitBtn) {
+    submitBtn.disabled = false;
+    submitBtn.innerHTML = '送出申請 <i class="bi bi-check-lg"></i>';
+  }
+
   document.getElementById('divDevice2').classList.add('hidden');
   document.getElementById('equipWarning').classList.add('hidden');
   document.getElementById('secCrossSlotPref').classList.add('hidden');
@@ -1751,14 +1847,21 @@ function formatDateString(dObj) {
 }
 
 function checkEarlyBookingWarning(dateStr, labelStr) {
-  if (isVolunteerUser) return true;
+  const noticeEl = document.getElementById('earlyBookingNotice');
+  if (isVolunteerUser) {
+    if (noticeEl) noticeEl.classList.add('hidden');
+    return true;
+  }
   const minDate = getMinBookingDate();
   if (dateStr === formatDateString(minDate)) {
     const dl = new Date(minDate);
     dl.setDate(minDate.getDate() - 4);
-    if (!confirm(`${labelStr}預約日期為 ${dateStr}。如需取消，最晚需於 ${formatDateString(dl)} (含)前取消，否則將無法取消申請。\n\n是否確認選擇此日期？`)) {
-      return false;
+    if (noticeEl) {
+      noticeEl.textContent = `⚠️ ${labelStr}預約日期為 ${dateStr}（最早可預約日）。如需取消，最晚須於 ${formatDateString(dl)} (含)前取消，否則將無法取消申請。`;
+      noticeEl.classList.remove('hidden');
     }
+  } else if (labelStr === '主時段' && noticeEl) {
+    noticeEl.classList.add('hidden');
   }
   return true;
 }
@@ -2441,6 +2544,8 @@ document.getElementById('bookingForm').addEventListener('submit', function(e) {
   callBackend('submitForm', { formData })
     .then(res => {
       if (res && res.success) {
+        btn.disabled = false;
+        btn.innerHTML = '送出申請 <i class="bi bi-check-lg"></i>';
         lastSubmittedResId = res.reservationID;
         document.getElementById('bookingForm').classList.add('hidden');
         document.getElementById('progressBar').classList.add('hidden');
@@ -2571,33 +2676,37 @@ document.getElementById('btnSearch').addEventListener('click', function() {
 });
 
 function doCancel(resId, rowId) {
-  if (!confirm('確定要取消此預約嗎？此動作無法復原。')) return;
-  const btn = document.getElementById(`btnCancel_${rowId}`);
-  if (btn) { btn.disabled = true; btn.innerText = '處理中...'; }
-  callBackend('cancelReservation', { resId, rowId })
-    .then(res => {
-      if (res && res.success) { alert('取消成功'); document.getElementById('btnSearch').click(); }
-      else { alert('取消失敗：' + ((res && res.message) || '')); if (btn) { btn.disabled = false; btn.innerText = '取消此預約'; } }
-    })
-    .catch(err => {
-      alert('取消失敗：' + (err.message || err));
-      if (btn) { btn.disabled = false; btn.innerText = '取消此預約'; }
-    });
+  uiConfirm('確定要取消此預約嗎？此動作無法復原。').then(ok => {
+    if (!ok) return;
+    const btn = document.getElementById(`btnCancel_${rowId}`);
+    if (btn) { btn.disabled = true; btn.innerText = '處理中...'; }
+    callBackend('cancelReservation', { resId, rowId })
+      .then(res => {
+        if (res && res.success) { alert('取消成功'); document.getElementById('btnSearch').click(); }
+        else { alert('取消失敗：' + ((res && res.message) || '')); if (btn) { btn.disabled = false; btn.innerText = '取消此預約'; } }
+      })
+      .catch(err => {
+        alert('取消失敗：' + (err.message || err));
+        if (btn) { btn.disabled = false; btn.innerText = '取消此預約'; }
+      });
+  });
 }
 
 function doCancelGroup(groupId) {
-  if (!confirm(`確定要一次取消整組全日預約（${groupId}，上午＋下午）嗎？此動作無法復原。`)) return;
-  const btn = document.getElementById(`btnCancelGroup_${groupId}`);
-  if (btn) { btn.disabled = true; btn.innerText = '處理中...'; }
-  callBackend('cancelReservationGroup', { groupId })
-    .then(res => {
-      if (res && res.success) { alert('整組全日預約已取消'); document.getElementById('btnSearch').click(); }
-      else { alert('取消失敗：' + ((res && res.message) || '')); if (btn) { btn.disabled = false; btn.innerText = '取消整組全日預約（上午＋下午）'; } }
-    })
-    .catch(err => {
-      alert('取消失敗：' + (err.message || err));
-      if (btn) { btn.disabled = false; btn.innerText = '取消整組全日預約（上午＋下午）'; }
-    });
+  uiConfirm(`確定要一次取消整組全日預約（${groupId}，上午＋下午）嗎？此動作無法復原。`).then(ok => {
+    if (!ok) return;
+    const btn = document.getElementById(`btnCancelGroup_${groupId}`);
+    if (btn) { btn.disabled = true; btn.innerText = '處理中...'; }
+    callBackend('cancelReservationGroup', { groupId })
+      .then(res => {
+        if (res && res.success) { alert('整組全日預約已取消'); document.getElementById('btnSearch').click(); }
+        else { alert('取消失敗：' + ((res && res.message) || '')); if (btn) { btn.disabled = false; btn.innerText = '取消整組全日預約（上午＋下午）'; } }
+      })
+      .catch(err => {
+        alert('取消失敗：' + (err.message || err));
+        if (btn) { btn.disabled = false; btn.innerText = '取消整組全日預約（上午＋下午）'; }
+      });
+  });
 }
 </script>
 </body>
