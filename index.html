@@ -402,7 +402,7 @@
                   <i class="bi bi-diagram-2-fill"></i> 您選擇了跨上午與下午的時段（將拆分為 2 筆預約，佔用 2 個額度）
                 </div>
                 <div id="crossSlotQuotaWarn" class="alert alert-danger py-2 small mb-2 hidden"></div>
-                <div class="small text-dark mb-2">因值班志工可能僅能支援上午或下午，請選擇您的媒合偏好（<strong>本設定將一體適用於主時段與所有備案</strong>）：</div>
+                <div class="small text-dark mb-2">因值班志工可能僅能支援上午或下午，請選擇<strong>主時段</strong>的媒合偏好（備案若選跨上下午，可於該備案各自設定）：</div>
                 <div class="form-check mb-2">
                   <input class="form-check-input" type="radio" name="crossSlotPref" id="crossSplitOk" value="允許拆單" checked>
                   <label class="form-check-label fw-bold" for="crossSplitOk">
@@ -438,6 +438,17 @@
                       <div class="col-md-4"><select class="form-select form-select-sm" id="b1End"><option value="">備案1 結束時間...</option></select></div>
                     </div>
                     <div id="b1Alert" class="small text-danger fw-bold mt-1 hidden"></div>
+                    <div id="secB1CrossPref" class="hidden mt-2 p-2 rounded border border-primary small" style="background:#e3f2fd;">
+                      <div class="fw-bold text-primary mb-1">備案 1 跨上下午媒合偏好：</div>
+                      <div class="form-check form-check-inline">
+                        <input class="form-check-input" type="radio" name="b1CrossPref" id="b1SplitOk" value="允許拆單" checked>
+                        <label class="form-check-label" for="b1SplitOk">可接受部分時段核准（允許拆單）</label>
+                      </div>
+                      <div class="form-check form-check-inline">
+                        <input class="form-check-input" type="radio" name="b1CrossPref" id="b1FullOnly" value="須全日通過">
+                        <label class="form-check-label" for="b1FullOnly">僅接受全日核准（須全日通過）</label>
+                      </div>
+                    </div>
                   </div>
                   <div class="p-3 rounded bg-light border">
                     <label class="form-label small text-muted fw-bold">備案日期 2 與時段</label>
@@ -447,6 +458,17 @@
                       <div class="col-md-4"><select class="form-select form-select-sm" id="b2End"><option value="">備案2 結束時間...</option></select></div>
                     </div>
                     <div id="b2Alert" class="small text-danger fw-bold mt-1 hidden"></div>
+                    <div id="secB2CrossPref" class="hidden mt-2 p-2 rounded border border-primary small" style="background:#e3f2fd;">
+                      <div class="fw-bold text-primary mb-1">備案 2 跨上下午媒合偏好：</div>
+                      <div class="form-check form-check-inline">
+                        <input class="form-check-input" type="radio" name="b2CrossPref" id="b2SplitOk" value="允許拆單" checked>
+                        <label class="form-check-label" for="b2SplitOk">可接受部分時段核准（允許拆單）</label>
+                      </div>
+                      <div class="form-check form-check-inline">
+                        <input class="form-check-input" type="radio" name="b2CrossPref" id="b2FullOnly" value="須全日通過">
+                        <label class="form-check-label" for="b2FullOnly">僅接受全日核准（須全日通過）</label>
+                      </div>
+                    </div>
                   </div>
                   <div id="backupCrossHint" class="form-text text-muted mt-2">註：主時段為單一時段（半日）時，備案不可跨上下午；如需預約跨上下午整日時段，請先於主時段選擇跨上下午時間，或另填一筆申請。</div>
                 </div>
@@ -688,6 +710,14 @@ function isMainCrossAfternoon() {
   return currentMode === 'individual' && !isVolunteerUser && isCrossAfternoon(document.getElementById('reserveTime')?.value || '');
 }
 
+function updateBackupCrossPrefUI(num) {
+  const box = document.getElementById(`secB${num}CrossPref`);
+  if (!box) return;
+  const bt = document.getElementById(`backupTime${num}`)?.value || '';
+  const show = (currentMode === 'individual' && !isVolunteerUser && isCrossAfternoon(bt));
+  box.classList.toggle('hidden', !show);
+}
+
 window.onload = function() {
   callBackend('getFormConfig', {})
     .then(initConfig)
@@ -699,6 +729,7 @@ window.onload = function() {
   document.getElementById('btnNextStatusMonth').onclick = () => { statusCurrentDate.setMonth(statusCurrentDate.getMonth() + 1); renderStatusCalendar(); };
 
   document.getElementsByName('applyType').forEach(r => r.addEventListener('change', updateApplyTypeUI));
+  document.getElementsByName('crossSlotPref').forEach(r => r.addEventListener('change', updateCrossSlotUI));
   document.getElementsByName('buyConsumables').forEach(r => r.addEventListener('change', toggleConsumablesUI));
 
   document.getElementById('startTimeSelect').addEventListener('change', updateEndTimeOptions);
@@ -794,6 +825,8 @@ function resetFormState() {
   document.getElementById('divDevice2').classList.add('hidden');
   document.getElementById('equipWarning').classList.add('hidden');
   document.getElementById('secCrossSlotPref').classList.add('hidden');
+  document.getElementById('secB1CrossPref')?.classList.add('hidden');
+  document.getElementById('secB2CrossPref')?.classList.add('hidden');
   document.getElementById('consumableList').classList.add('hidden');
   document.getElementById('consumableSubtotal').classList.add('hidden');
   document.getElementById('laserNoiseAlert').classList.add('hidden');
@@ -1196,16 +1229,23 @@ function updateCrossSlotUI() {
   }
   if (hint) {
     hint.textContent = show
-      ? '註：主時段為跨上下午預約，備案可選跨上下午（將自動對應拆為上午單／下午單）或單邊半日時段，並一體適用上方跨時段媒合偏好。'
+      ? '註：主時段為跨上下午預約，備案 1／2 可自由選擇半日或跨上下午（選跨上下午時可各自設定「允許拆單」或「須全日通過」）。'
       : '註：主時段為單一時段（半日）時，備案不可跨上下午；如需預約跨上下午整日時段，請先於主時段選擇跨上下午時間，或另填一筆申請。';
   }
   if (currentMode === 'individual' && !isVolunteerUser) {
-    if (document.getElementById('b1Start')?.value) {
-      updateBackupEndOptions('b1Start', 'b1End', 'backupTime1', 'backupDate1');
-    }
-    if (document.getElementById('b2Start')?.value) {
-      updateBackupEndOptions('b2Start', 'b2End', 'backupTime2', 'backupDate2');
-    }
+    [1, 2].forEach(num => {
+      const bd = document.getElementById(`backupDate${num}`)?.value || '';
+      const bs = document.getElementById(`b${num}Start`)?.value || '';
+      if (bd) {
+        populateStartOptionsForDate(bd, `b${num}Start`, `b${num}End`, `backupTime${num}`, `b${num}Alert`, `備案${num} 開始時間...`, `備案${num} 結束時間...`);
+        if (document.getElementById(`b${num}Start`)?.value) {
+          updateBackupEndOptions(`b${num}Start`, `b${num}End`, `backupTime${num}`, `backupDate${num}`);
+        }
+      } else if (bs) {
+        updateBackupEndOptions(`b${num}Start`, `b${num}End`, `backupTime${num}`, `backupDate${num}`);
+      }
+      updateBackupCrossPrefUI(num);
+    });
   }
 }
 
@@ -1248,6 +1288,8 @@ function syncBackupTimeValue(startId, endId, hiddenId) {
   const e = document.getElementById(endId).value;
   const h = document.getElementById(hiddenId);
   h.value = (s && e) ? `${s}-${e}` : '';
+  const num = startId.includes('1') ? 1 : 2;
+  updateBackupCrossPrefUI(num);
   h.dispatchEvent(new Event('change'));
 }
 
@@ -1566,6 +1608,8 @@ function revalidateOrKeepSelectedDateTime() {
       document.getElementById('groupTimeSelect').value = '';
       document.getElementById('piggybackBoard').classList.add('hidden');
       document.getElementById('secCrossSlotPref').classList.add('hidden');
+  document.getElementById('secB1CrossPref')?.classList.add('hidden');
+  document.getElementById('secB2CrossPref')?.classList.add('hidden');
       setInlineTimeAlert(currentMode === 'group' ? 'groupTimeAlert' : 'mainTimeAlert', `⚠️ ${reasonMsg}，已清空日期，請重新於月曆選擇。`);
       alert(`${reasonMsg}\n\n請改選其他日期或更換其他設備。`);
     } else {
@@ -1608,6 +1652,8 @@ function clearDateAndTime() {
   document.getElementById('groupTimeSelect').value = '';
   document.getElementById('piggybackBoard').classList.add('hidden');
   document.getElementById('secCrossSlotPref').classList.add('hidden');
+  document.getElementById('secB1CrossPref')?.classList.add('hidden');
+  document.getElementById('secB2CrossPref')?.classList.add('hidden');
   setInlineTimeAlert('mainTimeAlert', '');
   setInlineTimeAlert('groupTimeAlert', '');
   populateStartTimeOptions();
@@ -2257,11 +2303,17 @@ function proceedToPhase3() {
   const b1t = document.getElementById(isGroup ? 'gBackupTime1' : 'backupTime1')?.value || '';
   const b2d = document.getElementById(isGroup ? 'gBackupDate2' : 'backupDate2')?.value || '';
   const b2t = document.getElementById(isGroup ? 'gBackupTime2' : 'backupTime2')?.value || '';
+  const b1PrefTag = (!isGroup && !isVolunteerUser && b1d && isCrossAfternoon(b1t))
+    ? `（${escHtml(document.querySelector('input[name="b1CrossPref"]:checked')?.value || '允許拆單')}）`
+    : '';
+  const b2PrefTag = (!isGroup && !isVolunteerUser && b2d && isCrossAfternoon(b2t))
+    ? `（${escHtml(document.querySelector('input[name="b2CrossPref"]:checked')?.value || '允許拆單')}）`
+    : '';
   const backupHtml = isVolunteerUser ? '' : `
-    <div><strong>備案時段 1：</strong>${(b1d && b1t) ? `${escHtml(b1d)}　${escHtml(b1t)}` : '<span class="text-muted">無</span>'}</div>
-    <div><strong>備案時段 2：</strong>${(b2d && b2t) ? `${escHtml(b2d)}　${escHtml(b2t)}` : '<span class="text-muted">無</span>'}</div>`;
+    <div><strong>備案時段 1：</strong>${(b1d && b1t) ? `${escHtml(b1d)}　${escHtml(b1t)}${b1PrefTag}` : '<span class="text-muted">無</span>'}</div>
+    <div><strong>備案時段 2：</strong>${(b2d && b2t) ? `${escHtml(b2d)}　${escHtml(b2t)}${b2PrefTag}` : '<span class="text-muted">無</span>'}</div>`;
   const cross = (!isGroup && !isVolunteerUser && isCrossAfternoon(rTime))
-    ? `<div class="text-primary fw-bold">跨時段拆單：上午＋下午共 2 筆（偏好：${escHtml(document.querySelector('input[name="crossSlotPref"]:checked')?.value || '允許拆單')}，一體適用於主時段與所有備案）</div>`
+    ? `<div class="text-primary fw-bold">跨時段拆單：上午＋下午共 2 筆（主時段偏好：${escHtml(document.querySelector('input[name="crossSlotPref"]:checked')?.value || '允許拆單')}）</div>`
     : '';
   const feeWarn = eq2 ? '<div class="text-danger fw-bold">※ 已確認：預約第 2 台設備，無論有無使用皆以 2 台計費</div>' : '';
   const laserWarn = checkLaserNoiseAlert() ? '<div class="text-danger small fw-bold">🔊 已確認可接受同場次雷射雕刻機之噪音與氣味</div>' : '';
@@ -2312,6 +2364,12 @@ document.getElementById('bookingForm').addEventListener('submit', function(e) {
     reserveTime: rTime,
     crossSlotPref: (!isGroup && !isVolunteerUser && isCrossAfternoon(rTime))
       ? (document.querySelector('input[name="crossSlotPref"]:checked')?.value || '允許拆單')
+      : '',
+    b1CrossPref: (!isGroup && !isVolunteerUser && isCrossAfternoon(isGroup ? '' : this.backupTime1.value))
+      ? (document.querySelector('input[name="b1CrossPref"]:checked')?.value || '允許拆單')
+      : '',
+    b2CrossPref: (!isGroup && !isVolunteerUser && isCrossAfternoon(isGroup ? '' : this.backupTime2.value))
+      ? (document.querySelector('input[name="b2CrossPref"]:checked')?.value || '允許拆單')
       : '',
     backupDate1: isGroup ? document.getElementById('gBackupDate1').value : this.backupDate1.value,
     backupTime1: isGroup ? document.getElementById('gBackupTime1').value : this.backupTime1.value,
@@ -2401,9 +2459,6 @@ document.getElementById('btnSearch').addEventListener('click', function() {
             if (it.status.includes('已取消')) bCls = 'bg-secondary';
             else if (it.status.includes('未通過') || it.status.includes('不通過')) bCls = 'bg-danger';
             else if (it.status === '已通過') bCls = 'bg-success';
-            const singleCancel = (res.crossPref !== '須全日通過' && it.canCancel)
-              ? `<button class="btn btn-sm btn-outline-danger mt-2" id="btnCancel_${it.rowId}" onclick="doCancel('${escHtml(it.id)}', ${it.rowId})">單獨取消${escHtml(it.sessionLabel)}</button>`
-              : '';
             const subNote = it.note
               ? `<div class="small text-dark mt-1" style="white-space:pre-wrap;">${escHtml(it.note)}</div>`
               : '';
@@ -2414,13 +2469,12 @@ document.getElementById('btnSearch').addEventListener('click', function() {
               </div>
               <div class="text-muted small">子單號：${escHtml(it.id)}${it.volName ? `　值班志工：${escHtml(it.volName)}` : ''}</div>
               ${subNote}
-              ${singleCancel}
             </div>`;
           }).join('');
 
           let cancelGroupHtml = '';
           if (res.canCancelGroup) {
-            cancelGroupHtml = `<button class="btn btn-outline-danger w-100 mt-3 fw-bold" id="btnCancelGroup_${escHtml(res.groupId)}" onclick="doCancelGroup('${escHtml(res.groupId)}')">取消整組全日預約（上午＋下午）</button>`;
+            cancelGroupHtml = `<button class="btn btn-outline-danger w-100 mt-3 fw-bold" id="btnCancelGroup_${escHtml(res.groupId)}" onclick="doCancelGroup('${escHtml(res.groupId)}')">取消整組全日預約（上午＋下午）</button><div class="text-muted small text-center mt-1">※ 全日群組預約僅支援整組取消，若需調整時段請取消後重新申請。</div>`;
           } else if (!res.items.every(it => it.status.includes('已取消'))) {
             cancelGroupHtml = '<div class="alert alert-secondary mt-3 mb-0 small">未達取消期限 (3天前) 或狀態不允許取消</div>';
           }
