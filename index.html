@@ -339,6 +339,12 @@
               </div>
             </div>
 
+            <!-- 未選申請項目/設備前引導 -->
+            <div id="selectItemFirstPrompt" class="alert alert-info mb-4">
+              <i class="bi bi-arrow-up-circle-fill me-1"></i> 請先於上方選擇「申請項目」與「課程／設備 1」，系統將依所選項目即時顯示可預約日期與時段。
+            </div>
+
+            <div id="secDateTimeBlock" class="hidden">
             <!-- 月曆 -->
             <div class="calendar-container">
               <div class="calendar-header">
@@ -470,6 +476,7 @@
                 <input type="hidden" name="backupTime2" id="backupTime2">
               </div>
             </div>
+            </div> <!-- /#secDateTimeBlock -->
 
             <!-- 作品與耗材 -->
             <div id="secDetails" class="hidden">
@@ -709,7 +716,7 @@ window.onload = function() {
     } else {
       updateEquipSelect2Options();
     }
-    clearDateAndTime();
+    revalidateOrKeepSelectedDateTime();
   });
 
   document.getElementById('btnGoSearch').onclick = function() {
@@ -897,6 +904,28 @@ function getSelectedConsumableDetails() {
   return details;
 }
 
+function updateDateTimeBlockVisibility() {
+  const block = document.getElementById('secDateTimeBlock');
+  const prompt = document.getElementById('selectItemFirstPrompt');
+  if (!block || !prompt) return false;
+
+  const isGroup = currentMode === 'group';
+  const applyType = isGroup
+    ? document.querySelector('input[name="groupMode"]:checked')?.value
+    : document.querySelector('input[name="applyType"]:checked')?.value;
+
+  let ready = false;
+  if (applyType === '體驗課程') {
+    ready = Boolean(document.getElementById('courseSelect')?.value);
+  } else if (applyType === '設備使用' || applyType === '自主設備使用') {
+    ready = Boolean(document.getElementById('equipSelect1')?.value);
+  }
+
+  block.classList.toggle('hidden', !ready);
+  prompt.classList.toggle('hidden', ready);
+  return ready;
+}
+
 function updateApplyTypeUI() {
   const selectedType = document.querySelector('input[name="applyType"]:checked')?.value;
   const secCourse = document.getElementById('secCourse');
@@ -921,7 +950,7 @@ function updateApplyTypeUI() {
     secConsumables.classList.remove('hidden');
     if (pDescInput) pDescInput.required = true;
   }
-  clearDateAndTime();
+  revalidateOrKeepSelectedDateTime();
 }
 
 function getDateSessionAvailability(dateStr) {
@@ -1289,6 +1318,7 @@ function updateGroupModeUI() {
       <option value="需志工協助">會自行操作，仍需要協助</option>`;
   }
   populateCourseOptions();
+  revalidateOrKeepSelectedDateTime();
 }
 
 document.getElementsByName('groupMode').forEach(r => r.addEventListener('change', updateGroupModeUI));
@@ -1400,17 +1430,75 @@ function initConfig(config) {
   document.getElementById('equipSelect1').addEventListener('change', function() {
     updateSpecUI('equipSelect1', 'specDisplay');
     updateEquipSelect2Options();
-    clearDateAndTime();
+    revalidateOrKeepSelectedDateTime();
   });
   document.getElementById('equipSelect2').addEventListener('change', function() {
     updateSpecUI('equipSelect2', 'specDisplay2');
-    clearDateAndTime();
+    revalidateOrKeepSelectedDateTime();
   });
-  document.getElementById('courseSelect').addEventListener('change', clearDateAndTime);
+  document.getElementById('courseSelect').addEventListener('change', revalidateOrKeepSelectedDateTime);
 
   renderCalendarGrid();
   renderStatusCalendar();
   renderVolunteerPartnersList();
+  updateDateTimeBlockVisibility();
+}
+
+function revalidateOrKeepSelectedDateTime() {
+  const ready = updateDateTimeBlockVisibility();
+  renderCalendarGrid();
+  if (!ready) return;
+
+  const rDate = document.getElementById('reserveDate').value;
+  if (rDate) {
+    const dObj = new Date(rDate);
+    dObj.setHours(0, 0, 0, 0);
+    const isClosed = dObj.getDay() === 1 || formConfig.closedDates?.includes(rDate);
+    const avail = getDateSessionAvailability(rDate);
+
+    if (isClosed || (!isVolunteerUser && !avail.amAvailable && !avail.pmAvailable)) {
+      const reasonMsg = isClosed
+        ? `${rDate} 為休館日／國定假日`
+        : `${rDate} 對目前所選項目已無可用時段（${[avail.amReason, avail.pmReason].filter(Boolean).join('；')}）`;
+      document.getElementById('reserveDate').value = '';
+      document.getElementById('reserveTime').value = '';
+      document.getElementById('startTimeSelect').value = '';
+      document.getElementById('endTimeSelect').innerHTML = '<option value="" disabled selected>請選擇...</option>';
+      document.getElementById('groupTimeSelect').value = '';
+      document.getElementById('piggybackBoard').classList.add('hidden');
+      document.getElementById('secCrossSlotPref').classList.add('hidden');
+      setInlineTimeAlert(currentMode === 'group' ? 'groupTimeAlert' : 'mainTimeAlert', `⚠️ ${reasonMsg}，已清空日期，請重新於月曆選擇。`);
+      alert(`${reasonMsg}\n\n請改選其他日期或更換其他設備。`);
+    } else {
+      // 保留原選日期，僅重算時段選項（合法者自動保留）
+      if (currentMode === 'group') {
+        refreshGroupTimeOptionsForDate(rDate, 'groupTimeSelect', 'groupTimeAlert', '請選擇時段...');
+        document.getElementById('reserveTime').value = document.getElementById('groupTimeSelect').value || '';
+      } else {
+        populateStartOptionsForDate(rDate, 'startTimeSelect', 'endTimeSelect', 'reserveTime', 'mainTimeAlert', '請選擇...', '請選擇...');
+        updateEndTimeOptions();
+      }
+      renderPiggybackBoard(rDate);
+    }
+  } else {
+    populateStartTimeOptions();
+  }
+
+  // 備案 1／2 若已填日期，同步重驗可用時段
+  [1, 2].forEach(num => {
+    if (currentMode === 'group') {
+      const gd = document.getElementById(`gBackupDate${num}`)?.value;
+      if (gd) refreshGroupTimeOptionsForDate(gd, `gBackupTime${num}`, `gb${num}Alert`, `同上時段 (備案${num})...`);
+    } else {
+      const bd = document.getElementById(`backupDate${num}`)?.value;
+      if (bd) {
+        populateStartOptionsForDate(bd, `b${num}Start`, `b${num}End`, `backupTime${num}`, `b${num}Alert`, `備案${num} 開始時間...`, `備案${num} 結束時間...`);
+        updateBackupEndOptions(`b${num}Start`, `b${num}End`, `backupTime${num}`, `backupDate${num}`);
+      }
+    }
+  });
+
+  checkLaserNoiseAlert();
 }
 
 function clearDateAndTime() {
@@ -1555,45 +1643,50 @@ function renderCalendarGrid() {
     const hasPMCourse = dayCourses.some(c => ['PM', 'FD', 'ALL'].includes(c.session));
     const isFullDayCourse = (hasAMCourse && hasPMCourse) || dayCourses.some(c => ['FD', 'ALL'].includes(c.session));
     const isTooEarly = dateObj < minBookingDate;
-    let isDisabled = isClosed || isTooEarly || isFullDayCourse;
 
-    const occ = formConfig.slotOccupancy?.[dateStr];
-    let amUnavailable = hasAMCourse || isFullDayCourse;
-    let pmUnavailable = hasPMCourse || isFullDayCourse;
-
-    const checkSlot = (slot) => {
-      const cnt = slot?.count || 0;
-      if (isExperienceCourse) return cnt > 0;
-      if (currentMode === 'individual') {
-        if (slot?.isGroupLocked || cnt >= 5 || slot?.isExperienceCourse) return true;
-        return isEquipmentBlockedInSlot(slot, reqCounts);
-      } else {
-        return Boolean(slot?.isIndividualExist || slot?.isGroupLocked || cnt >= 5 || slot?.isExperienceCourse);
-      }
-    };
-
-    if (checkSlot(occ?.AM)) amUnavailable = true;
-    if (checkSlot(occ?.PM)) pmUnavailable = true;
-    if (amUnavailable && pmUnavailable) isDisabled = true;
+    const avail = getDateSessionAvailability(dateStr);
+    const amUnavailable = hasAMCourse || isFullDayCourse || (!isVolunteerUser && !avail.amAvailable);
+    const pmUnavailable = hasPMCourse || isFullDayCourse || (!isVolunteerUser && !avail.pmAvailable);
+    const isDisabled = isClosed || isTooEarly || isFullDayCourse || (!isVolunteerUser && amUnavailable && pmUnavailable);
 
     let cellClass = isDisabled ? 'calendar-cell disabled' : 'calendar-cell';
     if (document.getElementById('reserveDate').value === dateStr) cellClass += ' selected';
 
     let badgeHtml = '';
-    if (isClosed) badgeHtml = '<span class="status-badge badge-closed-tag">休館日</span>';
-    else if (isTooEarly) badgeHtml = '<span class="status-badge badge-closed-tag">未開放</span>';
-    else if (isFullDayCourse) badgeHtml = '<span class="status-badge badge-closed-tag">開課/訓練</span>';
-    else if (isDisabled) {
-      const locked = occ?.AM?.isGroupLocked || occ?.PM?.isGroupLocked || occ?.AM?.isExperienceCourse || occ?.PM?.isExperienceCourse;
-      badgeHtml = currentMode === 'individual'
-        ? `<span class="status-badge badge-locked">${locked ? '場地使用中' : '不可預約'}</span>`
-        : '<span class="status-badge badge-full">不可包場</span>';
+    let disableReason = '';
+    if (isClosed) {
+      badgeHtml = '<span class="status-badge badge-closed-tag">休館日</span>';
+      disableReason = `${dateStr} 為休館日／國定假日，暫未開放預約。`;
+    } else if (isTooEarly) {
+      badgeHtml = '<span class="status-badge badge-closed-tag">未開放</span>';
+      disableReason = `${dateStr} 未達提前預約天數規定（最早可預約日為 ${minStr}）。`;
+    } else if (isFullDayCourse) {
+      badgeHtml = '<span class="status-badge badge-closed-tag">開課/訓練</span>';
+      disableReason = `${dateStr} 全天有創客課程／內部訓練，暫未開放預約。`;
+    } else if (isDisabled) {
+      const combinedReasons = [avail.amReason, avail.pmReason].filter(Boolean).join('；');
+      const isEquipIssue = /可用台數不足|雷雕機|維護中|停用|關閉/.test(combinedReasons);
+      const isLocked = /團體包場|體驗課程/.test(combinedReasons);
+      if (isEquipIssue) {
+        badgeHtml = '<span class="status-badge badge-full">設備已滿</span>';
+        disableReason = `${dateStr} 您目前選擇的設備無法預約（${combinedReasons}）。請改選其他日期，或於上方更換其他設備。`;
+      } else if (currentMode === 'group') {
+        badgeHtml = '<span class="status-badge badge-full">不可包場</span>';
+        disableReason = `${dateStr} 無法團體包場（${combinedReasons}）。`;
+      } else if (isLocked) {
+        badgeHtml = '<span class="status-badge badge-locked">場地使用中</span>';
+        disableReason = `${dateStr} 場地使用中（${combinedReasons}）。`;
+      } else {
+        badgeHtml = '<span class="status-badge badge-full">已額滿</span>';
+        disableReason = `${dateStr} 上、下午皆無法預約（${combinedReasons}）。`;
+      }
     } else if (amUnavailable) badgeHtml = '<span class="status-badge badge-warning-tag">[PM 可預約]</span>';
     else if (pmUnavailable) badgeHtml = '<span class="status-badge badge-warning-tag">[AM 可預約]</span>';
     else badgeHtml = '<span class="status-badge badge-open">可預約</span>';
 
+    const safeReason = escHtml(disableReason).replace(/'/g, '&#39;');
     gridBody.insertAdjacentHTML('beforeend', `
-      <div class="${cellClass}" onclick="selectCalendarDate('${dateStr}', ${isDisabled})">
+      <div class="${cellClass}" onclick="selectCalendarDate('${dateStr}', ${isDisabled}, '${safeReason}')">
         <div class="day-number">${d}</div><div>${badgeHtml}</div>
       </div>`);
   }
@@ -1647,33 +1740,67 @@ function renderStatusCalendar() {
 document.getElementById('btnPrevMonth').onclick = () => { calendarCurrentDate.setMonth(calendarCurrentDate.getMonth() - 1); renderCalendarGrid(); };
 document.getElementById('btnNextMonth').onclick = () => { calendarCurrentDate.setMonth(calendarCurrentDate.getMonth() + 1); renderCalendarGrid(); };
 
-function selectCalendarDate(dateStr, isDisabled) {
-  if (isDisabled) { alert('此日期暫未開放預約 (休館、天數限制、整天開課訓練或包場中)'); return; }
+function renderPiggybackBoard(dateStr) {
+  const piggyBoard = document.getElementById('piggybackBoard');
+  const piggyContent = document.getElementById('piggybackContent');
+  if (!piggyBoard || !piggyContent) return;
+  if (!dateStr || currentMode === 'group') {
+    piggyBoard.classList.add('hidden');
+    return;
+  }
+
+  const titleEl = piggyBoard.querySelector('.fw-bold');
+  if (titleEl) {
+    titleEl.innerHTML = '<i class="bi bi-rocket-takeoff-fill me-1"></i> 當日已有志工值班（可搭順風車預約「其他尚有餘額之設備」）';
+  }
+
+  const infoItems = [];
+  (formConfig.courseSchedule?.filter(c => c.date === dateStr) || []).forEach(c => {
+    infoItems.push(`📘 創客課程：${escHtml(c.name)} (時段: ${escHtml(c.session)})`);
+  });
+
+  const occ = formConfig.slotOccupancy?.[dateStr];
+  const fullAM = occ?.AM?.count >= 5;
+  const fullPM = occ?.PM?.count >= 5;
+  if (fullAM) infoItems.push('🚫 上午已滿 5 組，無法預約');
+  if (fullPM) infoItems.push('🚫 下午已滿 5 組，無法預約');
+
+  (formConfig.approvedList?.filter(a => a.date === dateStr) || []).forEach(a => {
+    const { isAM, isPM } = getTimeAffects(a.time);
+    if ((isAM && fullAM) || (isPM && fullPM)) return;
+    const slotKey = isAM ? 'AM' : 'PM';
+    const slotData = occ?.[slotKey];
+    const items = String(a.item || '').split(',').map(s => s.trim()).filter(Boolean);
+    const statusDesc = items.map(dev => {
+      const meta = getEquipMeta(dev);
+      const used = (slotData && slotData.devices && slotData.devices[dev]) || 0;
+      const remain = Math.max(0, meta.availQty - used);
+      if (remain <= 0) return `${escHtml(dev)} 已借滿，僅可借用其他設備`;
+      return `${escHtml(dev)} 尚餘 ${remain} 台，或可借用其他設備`;
+    }).join('；');
+    infoItems.push(`🚗 ${escHtml(a.time)} 已有志工值班（${statusDesc || '可預約其他設備'}）`);
+  });
+
+  if (infoItems.length > 0) {
+    infoItems.push('<div class="text-muted mt-1" style="font-size:0.8rem;">※ 「搭順風車」代表該時段已有志工排班、較易媒合通過，但已借滿之設備無法共用，請依各設備剩餘台數預約。</div>');
+    piggyContent.innerHTML = infoItems.join('<br>');
+  } else {
+    piggyContent.innerHTML = '當日尚無其他創客課程或已核准預約。';
+  }
+  piggyBoard.classList.remove('hidden');
+}
+
+function selectCalendarDate(dateStr, isDisabled, disableReason) {
+  if (isDisabled) {
+    alert(disableReason || `${dateStr} 暫未開放預約，請改選其他日期。`);
+    return;
+  }
   if (!checkEarlyBookingWarning(dateStr, '主時段')) return;
   document.getElementById('reserveDate').value = dateStr;
   renderCalendarGrid();
   checkLaserNoiseAlert();
+  renderPiggybackBoard(dateStr);
 
-  const piggyBoard = document.getElementById('piggybackBoard');
-  const piggyContent = document.getElementById('piggybackContent');
-  if (currentMode === 'group') {
-    piggyBoard.classList.add('hidden');
-  } else {
-    const infoItems = [];
-    (formConfig.courseSchedule?.filter(c => c.date === dateStr) || []).forEach(c => infoItems.push(`📘 創客課程：${escHtml(c.name)} (時段: ${escHtml(c.session)})`));
-    const occ = formConfig.slotOccupancy?.[dateStr];
-    const fullAM = occ?.AM?.count >= 5;
-    const fullPM = occ?.PM?.count >= 5;
-    if (fullAM) infoItems.push('🚫 上午已滿 5 組，無法預約');
-    if (fullPM) infoItems.push('🚫 下午已滿 5 組，無法預約');
-    (formConfig.approvedList?.filter(a => a.date === dateStr) || []).forEach(a => {
-      const { isAM, isPM } = getTimeAffects(a.time);
-      if ((isAM && fullAM) || (isPM && fullPM)) return;
-      infoItems.push(`🚗 搭順風車已核准預約：${escHtml(a.item)} (${escHtml(a.time)})`);
-    });
-    piggyContent.innerHTML = infoItems.length > 0 ? infoItems.join('<br>') : '當日尚無其他創客課程或已核准預約。';
-    piggyBoard.classList.remove('hidden');
-  }
   if (currentMode === 'group') {
     refreshGroupTimeOptionsForDate(dateStr, 'groupTimeSelect', 'groupTimeAlert', '請選擇時段...');
     document.getElementById('reserveTime').value = document.getElementById('groupTimeSelect').value || '';
@@ -1890,15 +2017,20 @@ function validateBackupSlot(dateStr, timeStr, labelStr) {
   });
 });
 
-/* --- 第二步：檢查主時段、第二台設備計費確認、跨上下午額度、動態設備台數 --- */
+/* --- 第二步：檢查申請項目、主時段、第二台設備計費確認、跨上下午額度、動態設備台數 --- */
 document.getElementById('btnToPhase3').addEventListener('click', function() {
-  const rDate = document.getElementById('reserveDate').value;
-  const rTime = document.getElementById('reserveTime').value;
-  if (!rDate || !rTime) { alert('請完成主預約日期與時段選擇（需包含開始與結束時間）'); return; }
-
   const applyType = (currentMode === 'group')
     ? document.querySelector('input[name="groupMode"]:checked')?.value
     : document.querySelector('input[name="applyType"]:checked')?.value;
+
+  if (!applyType) {
+    alert('請先選擇申請項目（體驗課程或設備使用）！');
+    return;
+  }
+
+  const rDate = document.getElementById('reserveDate').value;
+  const rTime = document.getElementById('reserveTime').value;
+  if (!rDate || !rTime) { alert('請完成主預約日期與時段選擇（需包含開始與結束時間）'); return; }
 
   if (applyType === '設備使用') {
     if (!document.getElementById('equipSelect1').value) { alert('請選擇至少第一台設備'); return; }
@@ -1989,7 +2121,9 @@ document.getElementById('btnToPhase3').addEventListener('click', function() {
 
 function proceedToPhase3() {
   const isGroup = currentMode === 'group';
-  const applyType = isGroup ? document.querySelector('input[name="groupMode"]:checked').value : document.querySelector('input[name="applyType"]:checked').value;
+  const applyType = isGroup
+    ? (document.querySelector('input[name="groupMode"]:checked')?.value || '')
+    : (document.querySelector('input[name="applyType"]:checked')?.value || '');
   const rDate = document.getElementById('reserveDate').value;
   const rTime = document.getElementById('reserveTime').value;
   const eq1 = applyType === '體驗課程' ? document.getElementById('courseSelect').value : document.getElementById('equipSelect1').value;
