@@ -577,7 +577,7 @@
             <div class="card p-4 p-md-5 border-0 shadow-sm bg-white">
               <h3 class="mb-4 fw-bold text-center">預約進度查詢</h3>
               <div class="input-group mb-4">
-                <input type="text" class="form-control form-control-lg" id="searchIdInput" placeholder="請輸入預約編號">
+                <input type="text" class="form-control form-control-lg" id="searchIdInput" placeholder="請輸入預約編號或群組單號 (GRP...)">
                 <button class="btn btn-primary btn-lg" type="button" id="btnSearch">查詢</button>
               </div>
               <div id="searchResult"></div>
@@ -637,6 +637,7 @@ function callBackend(action, payload) {
         case 'submitForm': runner.submitForm(payload.formData); break;
         case 'searchReservation': runner.searchReservation(payload.resId); break;
         case 'cancelReservation': runner.cancelReservation(payload.resId, payload.rowId); break;
+        case 'cancelReservationGroup': runner.cancelReservationGroup(payload.groupId); break;
         default: reject(new Error('未知的 API action: ' + action));
       }
     });
@@ -2348,11 +2349,10 @@ document.getElementById('bookingForm').addEventListener('submit', function(e) {
 
         const idBox = document.getElementById('resIdDisplay');
         const grpBox = document.getElementById('groupIdSuccessInfo');
-        if (Array.isArray(res.reservationIDs) && res.reservationIDs.length > 1) {
-          idBox.innerHTML = res.reservationIDs.map(x =>
-            `<div class="fs-4 my-1">${x.tag === 'AM' ? '上午場' : '下午場'}（${escHtml(x.time)}）：${escHtml(x.id)}</div>`
-          ).join('');
-          grpBox.innerHTML = `群組單號：<strong>${escHtml(res.groupId)}</strong>（偏好：${escHtml(res.crossPref)}）`;
+        if (res.groupId && Array.isArray(res.reservationIDs) && res.reservationIDs.length > 1) {
+          lastSubmittedResId = res.groupId;
+          idBox.innerHTML = `<span class="display-5">${escHtml(res.groupId)}</span>`;
+          grpBox.innerHTML = `<div><strong>全日預約（跨時段偏好：${escHtml(res.crossPref)}）</strong></div><div>系統已自動拆為上午／下午兩場分別媒合志工，日後請使用上方群組單號查詢或取消。</div><div class="mt-1 opacity-75">子單號參考：${res.reservationIDs.map(x => `${x.tag === 'AM' ? '上午' : '下午'}(${escHtml(x.time)}) ${escHtml(x.id)}`).join(' ／ ')}</div>`;
           grpBox.classList.remove('hidden');
         } else {
           idBox.innerHTML = `<span class="display-5">${escHtml(res.reservationID)}</span>`;
@@ -2386,6 +2386,63 @@ document.getElementById('btnSearch').addEventListener('click', function() {
       btn.innerText = '查詢';
       const div = document.getElementById('searchResult');
       if (res && res.found) {
+        if (res.isGroupBooking && Array.isArray(res.items) && res.items.length > 0) {
+          let cardClass = 'border-primary', headerClass = 'bg-primary', bodyStyle = '';
+          if (res.items.every(it => it.status.includes('已取消'))) { cardClass = 'border-secondary'; headerClass = 'bg-secondary'; bodyStyle = 'background-color: #f2f2f2;'; }
+          else if (res.items.every(it => it.status.includes('未通過') || it.status.includes('不通過'))) { cardClass = 'border-danger'; headerClass = 'bg-danger'; bodyStyle = 'background-color: #f8d7da;'; }
+          else if (res.items.every(it => it.status === '已通過')) { cardClass = 'border-success'; headerClass = 'bg-success'; bodyStyle = 'background-color: #d1e7dd;'; }
+
+          const backupInfo = res.backup1 !== null
+            ? `<p class="card-text mb-1 text-muted small">備案 1：${escHtml(res.backup1)}</p><p class="card-text mb-2 text-muted small">備案 2：${escHtml(res.backup2)}</p>`
+            : '';
+
+          const sessionCards = res.items.map(it => {
+            let bCls = 'bg-primary';
+            if (it.status.includes('已取消')) bCls = 'bg-secondary';
+            else if (it.status.includes('未通過') || it.status.includes('不通過')) bCls = 'bg-danger';
+            else if (it.status === '已通過') bCls = 'bg-success';
+            const singleCancel = (res.crossPref !== '須全日通過' && it.canCancel)
+              ? `<button class="btn btn-sm btn-outline-danger mt-2" id="btnCancel_${it.rowId}" onclick="doCancel('${escHtml(it.id)}', ${it.rowId})">單獨取消${escHtml(it.sessionLabel)}</button>`
+              : '';
+            const subNote = it.note
+              ? `<div class="small text-dark mt-1" style="white-space:pre-wrap;">${escHtml(it.note)}</div>`
+              : '';
+            return `<div class="border rounded p-2 mb-2 bg-white">
+              <div class="d-flex justify-content-between align-items-center flex-wrap gap-1">
+                <strong>${escHtml(it.sessionLabel)}：${escHtml(it.date)} (${escHtml(it.time)})</strong>
+                <span class="badge ${bCls}">${escHtml(it.status)}</span>
+              </div>
+              <div class="text-muted small">子單號：${escHtml(it.id)}${it.volName ? `　值班志工：${escHtml(it.volName)}` : ''}</div>
+              ${subNote}
+              ${singleCancel}
+            </div>`;
+          }).join('');
+
+          let cancelGroupHtml = '';
+          if (res.canCancelGroup) {
+            cancelGroupHtml = `<button class="btn btn-outline-danger w-100 mt-3 fw-bold" id="btnCancelGroup_${escHtml(res.groupId)}" onclick="doCancelGroup('${escHtml(res.groupId)}')">取消整組全日預約（上午＋下午）</button>`;
+          } else if (!res.items.every(it => it.status.includes('已取消'))) {
+            cancelGroupHtml = '<div class="alert alert-secondary mt-3 mb-0 small">未達取消期限 (3天前) 或狀態不允許取消</div>';
+          }
+
+          div.innerHTML = `<div class="card ${cardClass} mb-3">
+            <div class="card-header ${headerClass} text-white fw-bold">查詢結果（全日預約）</div>
+            <div class="card-body" style="${bodyStyle}">
+              <h5 class="card-title">預約項目：${escHtml(res.item)}</h5>
+              <p class="card-text mb-1"><strong>群組單號：</strong>${escHtml(res.groupId)} <span class="badge bg-info text-dark">${escHtml(res.crossPref)}</span></p>
+              <p class="card-text mb-1"><strong>日期時段：</strong>${escHtml(res.date)} (${escHtml(res.time)})</p>
+              ${backupInfo}
+              <p class="card-text mb-1 small"><strong>作品 / 夥伴：</strong>${escHtml(res.project)}</p>
+              <p class="card-text mb-2 small"><strong>耗材：</strong>${escHtml(res.consumables)}</p>
+              <hr class="my-2">
+              <div class="fw-bold small mb-2">各場次進度：</div>
+              ${sessionCards}
+              ${cancelGroupHtml}
+            </div>
+          </div>`;
+          return;
+        }
+
         let cardClass = 'border-primary', headerClass = 'bg-primary', bodyStyle = '', badgeClass = 'bg-primary';
         if (res.status.includes('已取消')) { cardClass = 'border-secondary'; headerClass = 'bg-secondary'; bodyStyle = 'background-color: #f2f2f2;'; badgeClass = 'bg-secondary'; }
         else if (res.status.includes('未通過') || res.status.includes('不通過')) { cardClass = 'border-danger'; headerClass = 'bg-danger'; bodyStyle = 'background-color: #f8d7da;'; badgeClass = 'bg-danger'; }
@@ -2429,6 +2486,21 @@ function doCancel(resId, rowId) {
     .catch(err => {
       alert('取消失敗：' + (err.message || err));
       if (btn) { btn.disabled = false; btn.innerText = '取消此預約'; }
+    });
+}
+
+function doCancelGroup(groupId) {
+  if (!confirm(`確定要一次取消整組全日預約（${groupId}，上午＋下午）嗎？此動作無法復原。`)) return;
+  const btn = document.getElementById(`btnCancelGroup_${groupId}`);
+  if (btn) { btn.disabled = true; btn.innerText = '處理中...'; }
+  callBackend('cancelReservationGroup', { groupId })
+    .then(res => {
+      if (res && res.success) { alert('整組全日預約已取消'); document.getElementById('btnSearch').click(); }
+      else { alert('取消失敗：' + ((res && res.message) || '')); if (btn) { btn.disabled = false; btn.innerText = '取消整組全日預約（上午＋下午）'; } }
+    })
+    .catch(err => {
+      alert('取消失敗：' + (err.message || err));
+      if (btn) { btn.disabled = false; btn.innerText = '取消整組全日預約（上午＋下午）'; }
     });
 }
 </script>
